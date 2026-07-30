@@ -1,0 +1,124 @@
+@implements IAsyncDisposable
+@inject IInventoryCommandService Commands
+@inject AppState State
+@inject ILocalPreferenceStore Storage
+@inject ToastService Toasts
+@inject IJSRuntime JS
+
+@if (Visible && Product is not null)
+{
+    <div class="sheet-backdrop" @onclick="BackdropClicked">
+        <section id="@sheetId" class="stock-sheet" role="dialog" aria-modal="true" aria-labelledby="stock-sheet-title" tabindex="-1" @onclick:stopPropagation="true">
+            <header class="d-flex justify-content-between align-items-start mb-3">
+                <div><h2 id="stock-sheet-title" class="h2 mb-1">@Product.Name</h2><div class="text-secondary">Celkem @Product.TotalQuantity.ToString("0.###") @InventoryRules.FormatUnit(Product.Unit)</div></div>
+                <button class="btn-close touch-target" @onclick="CloseAsync" aria-label="Zavřít dialog"></button>
+            </header>
+            @if (!string.IsNullOrWhiteSpace(error)) { <div class="alert alert-danger" role="alert">@error</div> }
+            <div class="btn-group w-100 mb-3" role="group" aria-label="Typ změny">
+                <button class="btn @(mode == AdjustmentMode.Add ? "btn-primary" : "btn-outline-secondary")" @onclick="() => mode = AdjustmentMode.Add">Přidat</button>
+                <button class="btn @(mode == AdjustmentMode.Remove ? "btn-primary" : "btn-outline-secondary")" @onclick="() => mode = AdjustmentMode.Remove">Odebrat</button>
+            </div>
+            <div class="mb-3"><label class="form-label" for="stock-location">Skladové místo</label><select id="stock-location" class="form-select form-select-lg" @bind="locationId">
+                @foreach (var location in Product.Locations) { <option value="@location.LocationId">@location.LocationName</option> }
+            </select><div class="form-hint">Ve vybraném místě je @CurrentLocationQuantity.ToString("0.###") @InventoryRules.FormatUnit(Product.Unit).</div></div>
+            <div class="mb-3"><label class="form-label" for="stock-amount">Množství</label><div class="amount-stepper">
+                <button class="btn btn-outline-secondary touch-target" @onclick="Decrease" aria-label="Snížit množství">−</button>
+                <InputNumber id="stock-amount" class="form-control form-control-lg text-center" min="0.001" step="any" @bind-Value="amount" />
+                <button class="btn btn-outline-secondary touch-target" @onclick="Increase" aria-label="Zvýšit množství">+</button>
+            </div><div class="form-hint text-center">@InventoryRules.FormatUnit(Product.Unit)</div></div>
+            <div class="d-flex gap-2 flex-wrap mb-4" aria-label="Rychlé hodnoty">@foreach (var quick in QuickAmounts) { <button class="btn btn-outline-secondary" @onclick="() => amount = quick">@quick.ToString("0.###")</button> }</div>
+            <div class="d-grid gap-2"><button class="btn btn-primary btn-lg" @onclick="SubmitAsync" disabled="@submitting">@(mode == AdjustmentMode.Add ? "Přidat do zásob" : "Odebrat ze zásob")</button><button class="btn btn-ghost-secondary" @onclick="CloseAsync">Zrušit</button></div>
+        </section>
+    </div>
+}
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+    [Parameter] public InventoryProduct? Product { get; set; }
+    [Parameter] public AdjustmentMode DefaultMode { get; set; }
+    [Parameter] public Guid? DefaultLocationId { get; set; }
+    [Parameter] public decimal DefaultAmount { get; set; } = 1;
+    [Parameter] public BarcodeReference? Barcode { get; set; }
+    [Parameter] public Guid? ClientOperationId { get; set; }
+    [Parameter] public EventCallback<InventoryChangeResult> OnCompleted { get; set; }
+
+    private readonly string sheetId = $"stock-sheet-{Guid.NewGuid():N}";
+    private IJSObjectReference? module;
+    private DotNetObjectReference<StockAdjustmentSheet>? self;
+    private Guid? initializedProduct;
+    private Guid operationId;
+    private Guid locationId;
+    private decimal amount = 1;
+    private AdjustmentMode mode;
+    private bool submitting;
+    private bool jsOpened;
+    private string? error;
+
+    private decimal CurrentLocationQuantity => Product?.Locations.FirstOrDefault(item => item.LocationId == locationId)?.Quantity ?? 0;
+    private decimal Step => Product?.Unit is StockUnit.Piece ? 1 : .1m;
+    private IReadOnlyList<decimal> QuickAmounts => Product?.Unit is StockUnit.Piece ? [1, 2, 6] : [.25m, .5m, 1m];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!Visible || Product is null || initializedProduct == Product.Id) return;
+        initializedProduct = Product.Id; mode = DefaultMode; amount = Barcode?.PackageQuantity ?? (DefaultAmount > 0 ? DefaultAmount : 1); error = null;
+        operationId = ClientOperationId ?? Guid.NewGuid();
+        var stored = await Storage.GetValueAsync($"pantry.last-location.{Product.Id:D}");
+        locationId = Guid.TryParse(stored, out var id) && Product.Locations.Any(item => item.LocationId == id) ? id
+            : DefaultLocationId is not null && Product.Locations.Any(item => item.LocationId == DefaultLocationId) ? DefaultLocationId.Value
+            : Product.DefaultLocationId is not null && Product.Locations.Any(item => item.LocationId == Product.DefaultLocationId) ? Product.DefaultLocationId.Value
+            : Product.Locations.FirstOrDefault()?.LocationId ?? Guid.Empty;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Visible && !jsOpened)
+        {
+            module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/app.bundle.js");
+            self ??= DotNetObjectReference.Create(this);
+            await module.InvokeVoidAsync("openSheet", sheetId, self);
+            jsOpened = true;
+        }
+    }
+
+    private void Increase() => amount += Step;
+    private void Decrease() => amount = Math.Max(Step, amount - Step);
+    private Task BackdropClicked() => CloseAsync();
+
+    private async Task SubmitAsync()
+    {
+        if (submitting || Product is null || State.ActiveMembership is null) return;
+        if (locationId == Guid.Empty || amount <= 0) { error = "Vyberte skladové místo a zadejte množství větší než nula."; return; }
+        submitting = true; error = null;
+        try
+        {
+            var delta = mode == AdjustmentMode.Add ? amount : -amount;
+            var result = await Commands.ApplyAsync(new InventoryChange(State.ActiveMembership.Household.Id, Product.Id, locationId, delta, mode == AdjustmentMode.Add ? "Ruční přidání" : "Ruční odebrání", operationId, Barcode?.Id));
+            await Storage.SetValueAsync($"pantry.last-location.{Product.Id:D}", locationId.ToString("D"));
+            State.RequestInventoryRefresh(Product.Id);
+            Toasts.Success(result.WasAlreadyApplied ? "Změna už byla dříve zpracována." : "Zásoba byla aktualizována.");
+            await OnCompleted.InvokeAsync(result);
+            await CloseAsync();
+        }
+        catch (InsufficientStockException exception) { error = exception.Message; }
+        catch (Exception exception) when (exception is not OperationCanceledException) { error = "Změnu se nepodařilo uložit. Opakování použije stejné ID a zásobu nezmění dvakrát."; }
+        finally { submitting = false; }
+    }
+
+    [JSInvokable]
+    public Task RequestClose() => CloseAsync();
+
+    private async Task CloseAsync()
+    {
+        if (module is not null && jsOpened) await module.InvokeVoidAsync("closeSheet", sheetId);
+        jsOpened = false; initializedProduct = null;
+        await VisibleChanged.InvokeAsync(false);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        self?.Dispose();
+        if (module is not null) { try { await module.DisposeAsync(); } catch (JSDisconnectedException) { } }
+    }
+}

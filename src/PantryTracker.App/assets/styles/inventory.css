@@ -1,0 +1,11 @@
+.filter-strip { display: flex; gap: .5rem; overflow-x: auto; scrollbar-width: none; padding-block: .25rem; }
+.filter-strip::-webkit-scrollbar { display: none; }
+.summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+.inventory-grid { display: grid; gap: .75rem; }
+.product-card { display: grid; grid-template-columns: 3.25rem minmax(0, 1fr) auto; gap: .75rem; align-items: center; }
+.product-thumb { width: 3.25rem; height: 3.25rem; object-fit: cover; background: var(--tblr-bg-surface-secondary); border-radius: var(--tblr-border-radius); }
+.quantity-actions { display: flex; gap: .25rem; }
+.skeleton-line { min-height: 1rem; border-radius: .3rem; background: linear-gradient(90deg, #e9ecef 25%, #f8f9fa 50%, #e9ecef 75%); background-size: 200% 100%; animation: skeleton 1.2s infinite; }
+@keyframes skeleton { to { background-position-x: -200%; } }
+@media (min-width: 768px) { .inventory-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1400px) { .inventory-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

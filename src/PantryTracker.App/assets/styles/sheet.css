@@ -1,0 +1,5 @@
+.sheet-backdrop { position: fixed; inset: 0; z-index: 1050; display: grid; align-items: end; background: rgb(0 0 0 / 45%); }
+.stock-sheet { max-height: 92dvh; overflow: auto; background: var(--tblr-bg-surface); border-radius: 1rem 1rem 0 0; padding: 1rem; }
+.amount-stepper { display: grid; grid-template-columns: 3rem minmax(5rem, 1fr) 3rem; gap: .5rem; }
+body.sheet-open { overflow: hidden; }
+@media (min-width: 768px) { .sheet-backdrop { place-items: center; } .stock-sheet { width: min(32rem, calc(100vw - 2rem)); border-radius: .75rem; } }

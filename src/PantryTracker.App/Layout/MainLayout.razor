@@ -1,0 +1,36 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject AppState State
+@inject HouseholdBootstrapper Bootstrapper
+@inject IAuthenticationService Authentication
+@inject NavigationManager Navigation
+
+<a class="skip-link btn btn-primary" href="#main-content">Přejít na obsah</a>
+<div class="app-shell">
+    <Sidebar />
+    <TopBar />
+    <main id="main-content" class="app-main" tabindex="-1">
+        @Body
+    </main>
+    <BottomNavigation />
+    <ConnectivityMonitor />
+    <ToastContainer />
+</div>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        State.Changed += HandleStateChanged;
+        if (Authentication.IsAuthenticated && State.Memberships.Count == 0 && !State.IsLoading)
+        {
+            await Bootstrapper.LoadAsync();
+            if (!State.IsLoading && State.Error is null && State.Memberships.Count == 0)
+            {
+                Navigation.NavigateTo("/onboarding");
+            }
+        }
+    }
+
+    private void HandleStateChanged(object? sender, EventArgs eventArgs) => InvokeAsync(StateHasChanged);
+    public void Dispose() => State.Changed -= HandleStateChanged;
+}

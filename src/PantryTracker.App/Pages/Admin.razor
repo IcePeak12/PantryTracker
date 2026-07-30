@@ -1,0 +1,13 @@
+@page "/admin"
+@attribute [Authorize]
+@inject AppState State
+@inject NavigationManager Navigation
+<PageTitle>Administrace – PantryTracker</PageTitle>
+@if (State.ActiveMembership?.Role is HouseholdRole.Owner or HouseholdRole.Admin)
+{
+    <h1>Administrace</h1><div class="card"><div class="card-body">Správa katalogu a domácnosti bude navazovat na zde připravenou chráněnou route.</div></div>
+}
+else
+{
+    <h1>Přístup odepřen</h1><div class="alert alert-danger" role="alert">Administraci mohou otevřít pouze správci a vlastníci domácnosti.</div>
+}

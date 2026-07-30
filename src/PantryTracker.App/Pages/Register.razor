@@ -1,0 +1,35 @@
+@page "/register"
+@attribute [AllowAnonymous]
+@layout Layout.AuthLayout
+@inject IAuthenticationService Authentication
+
+<PageTitle>Registrace – PantryTracker</PageTitle>
+<section class="card card-md" aria-labelledby="register-title">
+    <div class="card-body">
+        <h1 id="register-title" class="h2 text-center mb-4">Vytvořit účet</h1>
+        @if (!string.IsNullOrWhiteSpace(message)) { <div class="alert @(succeeded ? "alert-success" : "alert-danger")" role="alert">@message</div> }
+        <EditForm Model="model" OnValidSubmit="SubmitAsync" FormName="register">
+            <DataAnnotationsValidator />
+            <div class="mb-3"><label class="form-label" for="register-email">E-mail</label><InputText id="register-email" class="form-control" type="email" autocomplete="email" @bind-Value="model.Email" /><ValidationMessage For="@(() => model.Email)" /></div>
+            <div class="mb-3"><label class="form-label" for="register-password">Heslo</label><InputText id="register-password" class="form-control" type="password" autocomplete="new-password" @bind-Value="model.Password" /><ValidationMessage For="@(() => model.Password)" /></div>
+            <button class="btn btn-primary w-100" type="submit" disabled="@submitting">Zaregistrovat se</button>
+        </EditForm>
+    </div>
+</section>
+<p class="text-center text-secondary mt-3"><a href="/login">Zpět na přihlášení</a></p>
+
+@code {
+    private readonly RegisterModel model = new(); private bool submitting; private bool succeeded; private string? message;
+    private async Task SubmitAsync()
+    {
+        if (submitting) return; submitting = true; message = null;
+        var result = await Authentication.RegisterAsync(model.Email, model.Password);
+        submitting = false; succeeded = result.Succeeded;
+        message = result.Succeeded ? "Registrace proběhla. Potvrďte e-mail podle zaslaných pokynů." : result.Error;
+    }
+    private sealed class RegisterModel
+    {
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Zadejte e-mail.")][System.ComponentModel.DataAnnotations.EmailAddress(ErrorMessage = "Zadejte platný e-mail.")] public string Email { get; set; } = string.Empty;
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Zadejte heslo.")][System.ComponentModel.DataAnnotations.MinLength(8, ErrorMessage = "Heslo musí mít alespoň 8 znaků.")] public string Password { get; set; } = string.Empty;
+    }
+}

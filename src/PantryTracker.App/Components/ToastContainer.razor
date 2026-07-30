@@ -1,0 +1,29 @@
+@implements IDisposable
+@inject ToastService Toasts
+
+<div class="toast-container position-fixed top-0 end-0 p-3" aria-live="polite" aria-atomic="true">
+    @foreach (var toast in messages)
+    {
+        <div class="toast show @(@toast.IsError ? "bg-danger text-white" : "bg-success text-white")" role="status">
+            <div class="toast-body">@toast.Text</div>
+        </div>
+    }
+</div>
+
+@code {
+    private readonly List<ToastMessage> messages = [];
+    protected override void OnInitialized() => Toasts.Raised += HandleToast;
+    private void HandleToast(object? sender, ToastMessage message)
+    {
+        messages.Add(message);
+        _ = RemoveLaterAsync(message);
+        InvokeAsync(StateHasChanged);
+    }
+    private async Task RemoveLaterAsync(ToastMessage message)
+    {
+        await Task.Delay(4000);
+        messages.Remove(message);
+        await InvokeAsync(StateHasChanged);
+    }
+    public void Dispose() => Toasts.Raised -= HandleToast;
+}

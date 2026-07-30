@@ -1,0 +1,52 @@
+@inject AppState State
+@inject HouseholdBootstrapper Bootstrapper
+@inject IAuthenticationService Authentication
+@inject NavigationManager Navigation
+
+<header class="app-topbar navbar navbar-expand-md border-bottom" aria-label="Horní lišta">
+    <div class="container-fluid py-2">
+        <span class="navbar-brand d-lg-none">PantryTracker</span>
+        <div class="ms-auto d-flex align-items-center gap-2">
+            @if (!State.IsOnline)
+            {
+                <span class="badge bg-orange-lt" role="status">Offline</span>
+            }
+            @if (State.Memberships.Count > 1)
+            {
+                <label class="visually-hidden" for="household-switcher">Aktivní domácnost</label>
+                <select id="household-switcher" class="form-select form-select-sm" value="@State.ActiveMembership?.Household.Id" @onchange="SwitchHouseholdAsync">
+                    @foreach (var membership in State.Memberships)
+                    {
+                        <option value="@membership.Household.Id">@membership.Household.Name</option>
+                    }
+                </select>
+            }
+            <div class="dropdown">
+                <button class="btn btn-ghost-secondary dropdown-toggle touch-target" data-bs-toggle="dropdown" aria-label="Uživatelské menu">@Authentication.CurrentUser?.DisplayName</button>
+                <div class="dropdown-menu dropdown-menu-end">
+                    <span class="dropdown-item-text small text-secondary">@Authentication.CurrentUser?.Email</span>
+                    <button class="dropdown-item" @onclick="SignOutAsync">Odhlásit se</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</header>
+
+@code {
+    private async Task SwitchHouseholdAsync(ChangeEventArgs args)
+    {
+        if (Guid.TryParse(args.Value?.ToString(), out var id))
+        {
+            var membership = State.Memberships.First(item => item.Household.Id == id);
+            await Bootstrapper.SelectAsync(membership);
+            Navigation.NavigateTo("/", forceLoad: false);
+        }
+    }
+
+    private async Task SignOutAsync()
+    {
+        await Authentication.SignOutAsync();
+        State.Clear();
+        Navigation.NavigateTo("/login", replace: true);
+    }
+}

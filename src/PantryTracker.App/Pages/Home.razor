@@ -1,0 +1,156 @@
+@page "/"
+@page "/inventory"
+@attribute [Authorize]
+@implements IDisposable
+@inject AppState State
+@inject HouseholdBootstrapper Bootstrapper
+@inject IInventoryQueryService Inventory
+@inject ILocalPreferenceStore Storage
+@inject NavigationManager Navigation
+
+<PageTitle>Přehled zásob – PantryTracker</PageTitle>
+
+<header class="d-flex align-items-start justify-content-between gap-3 mb-3">
+    <div><h1 class="mb-1">@(State.ActiveMembership?.Household.Name ?? "Přehled zásob")</h1>@if (snapshot is not null) { <div class="text-secondary small">Synchronizováno @snapshot.SynchronizedAt.ToLocalTime().ToString("t")</div> }</div>
+    <button class="btn btn-outline-primary touch-target" @onclick="RefreshAsync" disabled="@loading" aria-label="Obnovit zásoby">↻ <span class="d-none d-sm-inline">Obnovit</span></button>
+</header>
+
+@if (!State.IsOnline)
+{
+    <div class="alert alert-warning" role="status">Jste offline. Zobrazená data mohou být zastaralá.</div>
+}
+
+@if (State.Error is not null)
+{
+    <div class="alert alert-danger" role="alert"><p>@State.Error</p><button class="btn btn-danger" @onclick="InitializeAsync">Zkusit znovu</button></div>
+}
+else if (loading || State.IsLoading)
+{
+    <InventorySkeleton />
+}
+else if (snapshot is null)
+{
+    <div class="empty"><p class="empty-title">Zásoby se nepodařilo načíst.</p><button class="btn btn-primary" @onclick="RefreshAsync">Zkusit znovu</button></div>
+}
+else
+{
+    <section aria-label="Filtry skladových míst" class="filter-strip mb-3">
+        <button class="btn @(selectedLocation is null ? "btn-primary" : "btn-outline-secondary")" @onclick="() => SelectLocationAsync(null)">Vše</button>
+        @foreach (var location in snapshot.Locations)
+        {
+            <button class="btn @(selectedLocation == location.Id ? "btn-primary" : "btn-outline-secondary")" @onclick="() => SelectLocationAsync(location.Id)">@location.Name</button>
+        }
+    </section>
+
+    <div class="row g-2 mb-3">
+        <div class="col-12 col-md"><label class="visually-hidden" for="inventory-search">Hledat produkt</label><input id="inventory-search" class="form-control form-control-lg" type="search" placeholder="Hledat produkt…" value="@search" @oninput="SearchChangedAsync" /></div>
+        <div class="col-12 col-md-auto"><div class="btn-group w-100" role="group" aria-label="Filtr stavu zásob">
+            <button class="btn @(filter == InventoryFilter.All ? "btn-primary" : "btn-outline-secondary")" @onclick="() => SetFilter(InventoryFilter.All)">Vše</button>
+            <button class="btn @(filter == InventoryFilter.LowStock ? "btn-primary" : "btn-outline-secondary")" @onclick="() => SetFilter(InventoryFilter.LowStock)">Dochází</button>
+            <button class="btn @(filter == InventoryFilter.OutOfStock ? "btn-primary" : "btn-outline-secondary")" @onclick="() => SetFilter(InventoryFilter.OutOfStock)">Není skladem</button>
+        </div></div>
+    </div>
+
+    <section class="summary-grid mb-3" aria-label="Souhrn zásob">
+        <div class="card"><div class="card-body p-2 text-center"><div class="h2 mb-0">@summary.ActiveProducts</div><small>Produktů</small></div></div>
+        <div class="card"><div class="card-body p-2 text-center"><div class="h2 mb-0 text-orange">@summary.LowStock</div><small>Dochází</small></div></div>
+        <div class="card"><div class="card-body p-2 text-center"><div class="h2 mb-0 text-danger">@summary.OutOfStock</div><small>Bez zásoby</small></div></div>
+    </section>
+
+    @if (snapshot.Products.Count == 0)
+    {
+        <div class="empty"><p class="empty-title">Domácnost zatím nemá žádné produkty.</p><p class="empty-subtitle text-secondary">Správce je může přidat v administraci.</p></div>
+    }
+    else if (visibleProducts.Count == 0)
+    {
+        <div class="empty"><p class="empty-title">Filtru neodpovídá žádný produkt.</p><button class="btn btn-outline-primary" @onclick="ClearFilters">Zrušit filtry</button></div>
+    }
+    else
+    {
+        <section class="inventory-grid" aria-label="Produkty">
+            @foreach (var product in visibleProducts)
+            {
+                <ProductCard Product="product" SelectedLocationId="selectedLocation" OnAdd="() => OpenAdjustment(product, AdjustmentMode.Add)" OnRemove="() => OpenAdjustment(product, AdjustmentMode.Remove)" />
+            }
+        </section>
+    }
+}
+
+<StockAdjustmentSheet Visible="sheetVisible" VisibleChanged="value => sheetVisible = value" Product="selectedProduct" DefaultMode="adjustmentMode" DefaultLocationId="selectedLocation" OnCompleted="HandleAdjustmentCompletedAsync" />
+
+@code {
+    private InventorySnapshot? snapshot;
+    private IReadOnlyList<InventoryProduct> visibleProducts = [];
+    private InventorySummary summary = new(0, 0, 0);
+    private Guid? selectedLocation;
+    private InventoryFilter filter;
+    private string search = string.Empty;
+    private bool loading = true;
+    private bool sheetVisible;
+    private InventoryProduct? selectedProduct;
+    private AdjustmentMode adjustmentMode;
+    private CancellationTokenSource? loadCancellation;
+    private CancellationTokenSource? searchCancellation;
+
+    protected override async Task OnInitializedAsync()
+    {
+        State.InventoryRefreshRequested += HandleRefreshRequested;
+        await InitializeAsync();
+    }
+
+    private async Task InitializeAsync()
+    {
+        if (State.ActiveMembership is null && !State.IsLoading) await Bootstrapper.LoadAsync();
+        if (State.ActiveMembership is null)
+        {
+            loading = false;
+            if (State.Error is null && !State.IsLoading) Navigation.NavigateTo("/onboarding");
+            return;
+        }
+        var stored = await Storage.GetValueAsync($"pantry.location.{State.ActiveMembership.Household.Id:D}");
+        selectedLocation = Guid.TryParse(stored, out var id) ? id : null;
+        await LoadAsync(false);
+    }
+
+    private async Task LoadAsync(bool force)
+    {
+        if (State.ActiveMembership is null) return;
+        loadCancellation?.Cancel(); loadCancellation?.Dispose(); loadCancellation = new CancellationTokenSource();
+        loading = true;
+        try
+        {
+            snapshot = await Inventory.GetInventoryAsync(State.ActiveMembership.Household.Id, force, loadCancellation.Token);
+            if (selectedLocation is not null && snapshot.Locations.All(location => location.Id != selectedLocation)) selectedLocation = null;
+            ApplyFilters();
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception) { snapshot = null; }
+        finally { loading = false; }
+    }
+
+    private Task RefreshAsync() => LoadAsync(true);
+    private void ApplyFilters()
+    {
+        if (snapshot is null) return;
+        visibleProducts = InventoryRules.Filter(snapshot.Products, selectedLocation, filter, search);
+        summary = InventoryRules.Summarize(snapshot.Products);
+    }
+    private async Task SelectLocationAsync(Guid? id) { selectedLocation = id; if (State.ActiveMembership is not null) await Storage.SetValueAsync($"pantry.location.{State.ActiveMembership.Household.Id:D}", id?.ToString("D") ?? string.Empty); ApplyFilters(); }
+    private void SetFilter(InventoryFilter value) { filter = value; ApplyFilters(); }
+    private async Task SearchChangedAsync(ChangeEventArgs args)
+    {
+        search = args.Value?.ToString() ?? string.Empty;
+        searchCancellation?.Cancel(); searchCancellation?.Dispose(); searchCancellation = new CancellationTokenSource();
+        try { await Task.Delay(300, searchCancellation.Token); ApplyFilters(); }
+        catch (OperationCanceledException) { }
+    }
+    private void ClearFilters() { search = string.Empty; filter = InventoryFilter.All; selectedLocation = null; ApplyFilters(); }
+    private void OpenAdjustment(InventoryProduct product, AdjustmentMode mode) { selectedProduct = product; adjustmentMode = mode; sheetVisible = true; }
+    private async Task HandleAdjustmentCompletedAsync(InventoryChangeResult result) { _ = result; await LoadAsync(true); }
+    private void HandleRefreshRequested(object? sender, Guid productId) { _ = productId; _ = InvokeAsync(() => LoadAsync(true)); }
+    public void Dispose()
+    {
+        State.InventoryRefreshRequested -= HandleRefreshRequested;
+        loadCancellation?.Cancel(); loadCancellation?.Dispose(); searchCancellation?.Cancel(); searchCancellation?.Dispose();
+    }
+}

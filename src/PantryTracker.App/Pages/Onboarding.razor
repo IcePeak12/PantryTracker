@@ -1,0 +1,41 @@
+@page "/onboarding"
+@attribute [Authorize]
+@inject IHouseholdService Households
+@inject IActiveHouseholdStore Store
+@inject AppState State
+@inject NavigationManager Navigation
+
+<PageTitle>Nová domácnost – PantryTracker</PageTitle>
+<section class="container-tight py-4" aria-labelledby="onboarding-title">
+    <div class="card"><div class="card-body">
+        <h1 id="onboarding-title" class="h2">Založte domácnost</h1>
+        <p class="text-secondary">Automaticky pro vás připravíme dvě místa: <strong>Spíž</strong> a <strong>Sklep</strong>.</p>
+        @if (!string.IsNullOrWhiteSpace(error)) { <div class="alert alert-danger" role="alert">@error</div> }
+        <EditForm Model="model" OnValidSubmit="SubmitAsync" FormName="onboarding"><DataAnnotationsValidator />
+            <div class="mb-3"><label class="form-label" for="household-name">Název domácnosti</label><InputText id="household-name" class="form-control" placeholder="Např. Domácnost Novákových" @bind-Value="model.Name" /><ValidationMessage For="@(() => model.Name)" /></div>
+            <button class="btn btn-primary w-100" type="submit" disabled="@submitting">Vytvořit domácnost</button>
+        </EditForm>
+    </div></div>
+</section>
+
+@code {
+    private readonly OnboardingModel model = new(); private bool submitting; private string? error;
+    protected override void OnInitialized() { if (State.Memberships.Count > 0) Navigation.NavigateTo("/"); }
+    private async Task SubmitAsync()
+    {
+        if (submitting) return; submitting = true; error = null;
+        try
+        {
+            var membership = await Households.CreateWithDefaultsAsync(model.Name);
+            await Store.SetAsync(membership.Household.Id);
+            State.SetMemberships([membership], membership);
+            Navigation.NavigateTo("/", replace: true);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            error = "Domácnost se nepodařilo vytvořit. Zkuste to prosím znovu; opakované odeslání nevytvoří data bez potvrzení serveru.";
+        }
+        finally { submitting = false; }
+    }
+    private sealed class OnboardingModel { [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Zadejte název domácnosti.")][System.ComponentModel.DataAnnotations.StringLength(100, MinimumLength = 1, ErrorMessage = "Název může mít nejvýše 100 znaků.")] public string Name { get; set; } = string.Empty; }
+}

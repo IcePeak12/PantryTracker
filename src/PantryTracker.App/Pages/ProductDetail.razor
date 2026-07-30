@@ -1,0 +1,37 @@
+@page "/products/{Id:guid}"
+@attribute [Authorize]
+@inject AppState State
+@inject IInventoryQueryService Inventory
+
+<PageTitle>Detail produktu – PantryTracker</PageTitle>
+@if (loading) { <InventorySkeleton /> }
+else if (detail is null) { <div class="alert alert-warning" role="alert"><h1 class="h3">Produkt nenalezen</h1><p>Produkt neexistuje nebo k němu v této domácnosti nemáte přístup.</p></div> }
+else
+{
+    <header class="mb-3"><a href="/" class="btn btn-ghost-secondary mb-2">← Zpět</a><h1>@detail.Product.Name</h1><p class="text-secondary">@(detail.Product.Category ?? "Bez kategorie")</p></header>
+    <div class="row g-3">
+        <div class="col-12 col-lg-5"><div class="card"><div class="card-body"><div class="display-6">@detail.Product.TotalQuantity.ToString("0.###") @InventoryRules.FormatUnit(detail.Product.Unit)</div><p>Minimum: @detail.Product.MinimumQuantity.ToString("0.###") @InventoryRules.FormatUnit(detail.Product.Unit)</p>
+            <div class="list-group list-group-flush">@foreach (var location in detail.Product.Locations) { <div class="list-group-item d-flex justify-content-between"><span>@location.LocationName</span><strong>@location.Quantity.ToString("0.###") @InventoryRules.FormatUnit(detail.Product.Unit)</strong></div> }</div>
+            <div class="d-flex gap-2 mt-3"><button class="btn btn-outline-primary flex-fill" @onclick="() => Open(AdjustmentMode.Remove)">Odebrat</button><button class="btn btn-primary flex-fill" @onclick="() => Open(AdjustmentMode.Add)">Přidat</button></div>
+        </div></div></div>
+        <div class="col-12 col-lg-7"><div class="card"><div class="card-header"><h2 class="card-title">Poslední změny</h2></div><div class="list-group list-group-flush">
+            @if (detail.RecentTransactions.Count == 0) { <div class="card-body text-secondary">Zatím bez historie.</div> }
+            @foreach (var transaction in detail.RecentTransactions) { <div class="list-group-item d-flex justify-content-between"><div><strong>@(transaction.Delta > 0 ? "+" : "")@transaction.Delta.ToString("0.###")</strong> · @transaction.LocationName<div class="small text-secondary">@transaction.CreatedAt.ToLocalTime().ToString("g") · @transaction.Reason</div></div><span>@transaction.ResultingQuantity.ToString("0.###")</span></div> }
+        </div></div></div>
+    </div>
+    <StockAdjustmentSheet Visible="sheetVisible" VisibleChanged="value => sheetVisible = value" Product="detail.Product" DefaultMode="mode" OnCompleted="ReloadAfterChangeAsync" />
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+    private PantryTracker.Core.Inventory.ProductDetail? detail; private bool loading = true; private bool sheetVisible; private AdjustmentMode mode;
+    protected override Task OnParametersSetAsync() => ReloadAsync(CancellationToken.None);
+    private async Task ReloadAfterChangeAsync(InventoryChangeResult result) { _ = result; await ReloadAsync(CancellationToken.None); }
+    private async Task ReloadAsync(CancellationToken cancellationToken)
+    {
+        loading = true;
+        if (State.ActiveMembership is not null) detail = await Inventory.GetProductDetailAsync(State.ActiveMembership.Household.Id, Id, cancellationToken);
+        loading = false;
+    }
+    private void Open(AdjustmentMode value) { mode = value; sheetVisible = true; }
+}

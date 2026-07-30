@@ -1,0 +1,30 @@
+@page "/auth/callback"
+@attribute [AllowAnonymous]
+@layout Layout.AuthLayout
+@inject IAuthenticationService Authentication
+@inject NavigationManager Navigation
+
+<PageTitle>Potvrzení účtu – PantryTracker</PageTitle>
+<section class="card"><div class="card-body text-center">
+    @if (working) { <div class="spinner-border text-primary" role="status"><span class="visually-hidden">Ověřuji…</span></div><h1 class="h2 mt-3">Ověřuji odkaz</h1> }
+    else if (error is not null) { <h1 class="h2">Odkaz nelze ověřit</h1><div class="alert alert-danger" role="alert">@error</div><a class="btn btn-primary" href="/login">Zpět na přihlášení</a> }
+</div></section>
+
+@code {
+    private bool working = true; private string? error;
+    protected override async Task OnInitializedAsync()
+    {
+        var fragment = new Uri(Navigation.Uri).Fragment.TrimStart('#');
+        var values = fragment.Split('&', StringSplitOptions.RemoveEmptyEntries)
+            .Select(item => item.Split('=', 2)).Where(item => item.Length == 2)
+            .ToDictionary(item => item[0], item => Uri.UnescapeDataString(item[1]), StringComparer.Ordinal);
+        if (!values.TryGetValue("access_token", out var accessToken) || !values.TryGetValue("refresh_token", out var refreshToken))
+        {
+            working = false; error = "Ověřovací odkaz neobsahuje platnou relaci."; return;
+        }
+        var result = await Authentication.CompleteCallbackAsync(accessToken, refreshToken);
+        working = false;
+        if (result.Succeeded) Navigation.NavigateTo("/", replace: true);
+        else error = result.Error;
+    }
+}

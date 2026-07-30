@@ -1,0 +1,36 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@inject AppState State
+
+@code {
+    private IJSObjectReference? module;
+    private IJSObjectReference? registration;
+    private DotNetObjectReference<ConnectivityMonitor>? self;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/app.bundle.js");
+        self = DotNetObjectReference.Create(this);
+        State.SetOnline(await module.InvokeAsync<bool>("isOnline"));
+        registration = await module.InvokeAsync<IJSObjectReference>("registerConnectivity", self);
+    }
+
+    [JSInvokable]
+    public void SetOnline(bool online) => State.SetOnline(online);
+
+    public async ValueTask DisposeAsync()
+    {
+        self?.Dispose();
+        if (registration is not null)
+        {
+            try { await registration.InvokeVoidAsync("dispose"); await registration.DisposeAsync(); }
+            catch (JSDisconnectedException) { }
+        }
+        if (module is not null)
+        {
+            try { await module.DisposeAsync(); }
+            catch (JSDisconnectedException) { }
+        }
+    }
+}

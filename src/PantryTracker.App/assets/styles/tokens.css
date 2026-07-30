@@ -1,0 +1,12 @@
+:root {
+  --pt-bottom-nav-height: 4.75rem;
+  --pt-sidebar-width: 15rem;
+  --pt-safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+html, body { min-height: 100%; }
+body { background: var(--tblr-bg-surface-secondary); }
+.touch-target { min-width: 44px; min-height: 44px; }
+.place-items-center { place-items: center; }
+.skip-link { position: fixed; left: .5rem; top: -5rem; z-index: 1100; }
+.skip-link:focus { top: .5rem; }

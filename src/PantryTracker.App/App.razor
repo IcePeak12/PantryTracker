@@ -1,0 +1,48 @@
+@using Microsoft.AspNetCore.Components.Authorization
+
+<CascadingAuthenticationState>
+    <ErrorBoundary @ref="errorBoundary">
+        <ChildContent>
+            <Router AppAssembly="@typeof(App).Assembly" OnNavigateAsync="HandleNavigationAsync">
+                <Found Context="routeData">
+                    <AuthorizeRouteView RouteData="routeData" DefaultLayout="@typeof(Layout.MainLayout)">
+                        <Authorizing>
+                            <div class="container py-5" role="status" aria-live="polite">
+                                <div class="progress progress-sm"><div class="progress-bar progress-bar-indeterminate"></div></div>
+                                <p class="text-secondary mt-2">Obnovuji přihlášení…</p>
+                            </div>
+                        </Authorizing>
+                        <NotAuthorized>
+                            <RedirectToLogin />
+                        </NotAuthorized>
+                    </AuthorizeRouteView>
+                    <FocusOnNavigate RouteData="routeData" Selector="h1" />
+                </Found>
+                <NotFound>
+                    <LayoutView Layout="@typeof(Layout.MainLayout)"><DynamicComponent Type="@typeof(Pages.NotFound)" /></LayoutView>
+                </NotFound>
+            </Router>
+        </ChildContent>
+        <ErrorContent Context="exception">
+            <main class="container py-5">
+                <div class="alert alert-danger" role="alert">
+                    <h1 class="h3">Něco se nepovedlo</h1>
+                    <p>Aplikace narazila na neočekávanou chybu. Citlivé podrobnosti nebyly zobrazeny.</p>
+                    <button class="btn btn-danger" @onclick="Recover">Zkusit znovu</button>
+                </div>
+            </main>
+        </ErrorContent>
+    </ErrorBoundary>
+</CascadingAuthenticationState>
+
+@code {
+    private ErrorBoundary? errorBoundary;
+
+    private Task HandleNavigationAsync(NavigationContext context)
+    {
+        errorBoundary?.Recover();
+        return Task.CompletedTask;
+    }
+
+    private void Recover() => errorBoundary?.Recover();
+}

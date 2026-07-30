@@ -1,0 +1,16 @@
+**/bin/
+**/obj/
+**/node_modules/
+.vs/
+.vscode/
+TestResults/
+coverage/
+artifacts/
+src/PantryTracker.App/wwwroot/assets/
+src/PantryTracker.App/wwwroot/js/app.bundle.js
+src/PantryTracker.App/wwwroot/appsettings.Development.local.json
+supabase/.branches/
+supabase/.temp/
+.env
+.env.*
+!.env.example

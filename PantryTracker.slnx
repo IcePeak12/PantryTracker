@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PantryTracker.App/PantryTracker.App.csproj" />
+    <Project Path="src/PantryTracker.Core/PantryTracker.Core.csproj" />
+    <Project Path="src/PantryTracker.Supabase/PantryTracker.Supabase.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PantryTracker.Tests/PantryTracker.Tests.csproj" />
+  </Folder>
+</Solution>
