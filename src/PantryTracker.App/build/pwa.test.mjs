@@ -22,6 +22,11 @@ test('manifest is installable and base-path relative', async () => {
   assert.deepEqual(manifest.icons.map(icon => icon.sizes).sort(), ['192x192', '512x512']);
 });
 
+test('page does not reference a scoped CSS bundle when no scoped styles exist', async () => {
+  const index = await readFile(new URL('wwwroot/index.html', root), 'utf8');
+  assert.doesNotMatch(index, /PantryTracker\.App\.styles\.css/);
+});
+
 test('update adapter announces a waiting worker and activates it on demand', async () => {
   const messages = [];
   const worker = { postMessage: message => messages.push(message) };

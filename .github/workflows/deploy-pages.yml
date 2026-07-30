@@ -36,7 +36,8 @@ jobs:
       - run: dotnet test PantryTracker.slnx -c Release --no-build --no-restore
       - run: npm exec --prefix src/PantryTracker.App -- playwright install --with-deps chromium
       - run: npm run test:browser --prefix src/PantryTracker.App
-      - run: dotnet publish src/PantryTracker.App/PantryTracker.App.csproj -c Release --no-build --no-restore -o artifacts/publish
+      # Publishing must run the build targets that rewrite .NET 10 HTML asset placeholders.
+      - run: dotnet publish src/PantryTracker.App/PantryTracker.App.csproj -c Release --no-restore -o artifacts/publish
       - name: Configure Pages base path and Supabase
         env:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}

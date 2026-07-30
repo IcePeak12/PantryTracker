@@ -58,7 +58,7 @@ V Settings → Pages zvolte Source „GitHub Actions“. Ověřte, že repositor
 
 ## 7. První deploy
 
-Push do `main` spustí `.github/workflows/deploy-pages.yml`: checkout, .NET 10.0.201, Node 24, `npm ci`, frontend testy, restore, format, Release build/test, Playwright, publish, konfiguraci base/SPA fallback a oficiální upload/deploy Pages artifactu.
+Push do `main` spustí `.github/workflows/deploy-pages.yml`: checkout, .NET 10.0.201, Node 24, `npm ci`, frontend testy, restore, format, Release build/test, Playwright, publish, konfiguraci base/SPA fallback a oficiální upload/deploy Pages artifactu. Publish záměrně neběží s `--no-build`, protože build targety .NET 10 nahrazují fingerprint placeholder v `index.html`; konfigurační skript deploy zastaví, pokud by placeholder zůstal nezpracovaný.
 
 PR a ostatní branche používají `.github/workflows/ci.yml`; při selhání nahrají TRX, trace, screenshot a Playwright report.
 
@@ -91,7 +91,7 @@ npm test --prefix src/PantryTracker.App
 dotnet restore PantryTracker.slnx --locked-mode
 dotnet build PantryTracker.slnx -c Release --no-restore
 dotnet test PantryTracker.slnx -c Release --no-build --no-restore
-dotnet publish src/PantryTracker.App/PantryTracker.App.csproj -c Release --no-build --no-restore -o artifacts/publish
+dotnet publish src/PantryTracker.App/PantryTracker.App.csproj -c Release --no-restore -o artifacts/publish
 ```
 
 Konfiguraci artifactu lze lokálně ověřit pouze s neprodukčními bezpečnými hodnotami přes `node scripts/configure-pages.mjs artifacts/publish/wwwroot`. Kroky v Supabase Dashboard a GitHub Settings jsou vždy ruční.

@@ -19,7 +19,11 @@ if (!basePath.endsWith('/')) basePath = `${basePath}/`;
 const indexPath = path.join(publishRoot, 'index.html');
 const settingsPath = path.join(publishRoot, 'appsettings.json');
 const manifestPath = path.join(publishRoot, 'manifest.webmanifest');
-const index = (await readFile(indexPath, 'utf8')).replace(/<base href="[^"]*"\s*\/>/, `<base href="${basePath}" />`);
+const publishedIndex = await readFile(indexPath, 'utf8');
+if (publishedIndex.includes('#[.{fingerprint}]')) {
+  throw new Error('Publikovaný index.html obsahuje nezpracovaný fingerprint. Spusťte dotnet publish bez --no-build.');
+}
+const index = publishedIndex.replace(/<base href="[^"]*"\s*\/>/, `<base href="${basePath}" />`);
 const settings = JSON.parse(await readFile(settingsPath, 'utf8'));
 settings.Supabase.Url = supabaseUrl;
 settings.Supabase.PublishableKey = publishableKey;
