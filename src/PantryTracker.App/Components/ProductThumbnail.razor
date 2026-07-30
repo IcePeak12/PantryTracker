@@ -1,0 +1,31 @@
+@implements IDisposable
+@inject IProductThumbnailService Thumbnails
+
+@if (!failed && signedUrl is not null)
+{
+    <img class="product-thumb" src="@signedUrl" alt="" width="64" height="64" loading="lazy" decoding="async" @onerror="ImageFailed" />
+}
+else
+{
+    <div class="product-thumb product-thumb--fallback d-grid place-items-center" aria-hidden="true">@Fallback</div>
+}
+
+@code {
+    [Parameter] public string? StoragePath { get; set; }
+    [Parameter, EditorRequired] public string ProductName { get; set; } = string.Empty;
+    [Parameter] public string? Category { get; set; }
+    private readonly CancellationTokenSource disposal = new();
+    private string? loadedPath, signedUrl;
+    private bool failed;
+    private string Fallback => !string.IsNullOrWhiteSpace(Category) ? Category[..1].ToUpperInvariant() : string.IsNullOrWhiteSpace(ProductName) ? "?" : ProductName[..1].ToUpperInvariant();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (loadedPath == StoragePath) return;
+        loadedPath = StoragePath; failed = false; signedUrl = null;
+        try { signedUrl = await Thumbnails.GetSignedUrlAsync(StoragePath, disposal.Token); }
+        catch (Exception exception) when (exception is not OperationCanceledException) { failed = true; }
+    }
+    private void ImageFailed() => failed = true;
+    public void Dispose() { disposal.Cancel(); disposal.Dispose(); }
+}

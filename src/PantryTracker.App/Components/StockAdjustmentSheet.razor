@@ -10,7 +10,7 @@
     <div class="sheet-backdrop" @onclick="BackdropClicked">
         <section id="@sheetId" class="stock-sheet" role="dialog" aria-modal="true" aria-labelledby="stock-sheet-title" tabindex="-1" @onclick:stopPropagation="true">
             <header class="d-flex justify-content-between align-items-start mb-3">
-                <div><h2 id="stock-sheet-title" class="h2 mb-1">@Product.Name</h2><div class="text-secondary">Celkem @Product.TotalQuantity.ToString("0.###") @InventoryRules.FormatUnit(Product.Unit)</div></div>
+                <div><h2 id="stock-sheet-title" class="h2 mb-1">@Product.Name</h2>@if (Barcode is not null) { <div class="fw-semibold">Balení @Barcode.PackageQuantity.ToString("0.###") @InventoryRules.FormatUnit(Product.Unit) · <code>@Barcode.Code</code></div> }<div class="text-secondary">Ve spíži je nyní celkem @Product.TotalQuantity.ToString("0.###") @InventoryRules.FormatUnit(Product.Unit)</div></div>
                 <button class="btn-close touch-target" @onclick="CloseAsync" aria-label="Zavřít dialog"></button>
             </header>
             @if (!string.IsNullOrWhiteSpace(error)) { <div class="alert alert-danger" role="alert">@error</div> }
@@ -27,6 +27,7 @@
                 <button class="btn btn-outline-secondary touch-target" @onclick="Increase" aria-label="Zvýšit množství">+</button>
             </div><div class="form-hint text-center">@InventoryRules.FormatUnit(Product.Unit)</div></div>
             <div class="d-flex gap-2 flex-wrap mb-4" aria-label="Rychlé hodnoty">@foreach (var quick in QuickAmounts) { <button class="btn btn-outline-secondary" @onclick="() => amount = quick">@quick.ToString("0.###")</button> }</div>
+            <div class="alert alert-info" role="status">Po @(mode == AdjustmentMode.Add ? "přidání" : "odebrání") bude ve vybraném místě @ProjectedQuantity.ToString("0.###") @InventoryRules.FormatUnit(Product.Unit). Autoritativní stav potvrdí server.</div>
             <div class="d-grid gap-2"><button class="btn btn-primary btn-lg" @onclick="SubmitAsync" disabled="@submitting">@(mode == AdjustmentMode.Add ? "Přidat do zásob" : "Odebrat ze zásob")</button><button class="btn btn-ghost-secondary" @onclick="CloseAsync">Zrušit</button></div>
         </section>
     </div>
@@ -42,6 +43,7 @@
     [Parameter] public BarcodeReference? Barcode { get; set; }
     [Parameter] public Guid? ClientOperationId { get; set; }
     [Parameter] public EventCallback<InventoryChangeResult> OnCompleted { get; set; }
+    [Parameter] public EventCallback<InventoryChangeResult> OnAdded { get; set; }
 
     private readonly string sheetId = $"stock-sheet-{Guid.NewGuid():N}";
     private IJSObjectReference? module;
@@ -56,6 +58,7 @@
     private string? error;
 
     private decimal CurrentLocationQuantity => Product?.Locations.FirstOrDefault(item => item.LocationId == locationId)?.Quantity ?? 0;
+    private decimal ProjectedQuantity => Math.Max(0, CurrentLocationQuantity + (mode == AdjustmentMode.Add ? amount : -amount));
     private decimal Step => Product?.Unit is StockUnit.Piece ? 1 : .1m;
     private IReadOnlyList<decimal> QuickAmounts => Product?.Unit is StockUnit.Piece ? [1, 2, 6] : [.25m, .5m, 1m];
 
@@ -97,8 +100,9 @@
             var result = await Commands.ApplyAsync(new InventoryChange(State.ActiveMembership.Household.Id, Product.Id, locationId, delta, mode == AdjustmentMode.Add ? "Ruční přidání" : "Ruční odebrání", operationId, Barcode?.Id));
             await Storage.SetValueAsync($"pantry.last-location.{Product.Id:D}", locationId.ToString("D"));
             State.RequestInventoryRefresh(Product.Id);
-            Toasts.Success(result.WasAlreadyApplied ? "Změna už byla dříve zpracována." : "Zásoba byla aktualizována.");
+            Toasts.Success(result.IsQueued ? "Změna je uložená v offline frontě a odešle se po připojení." : result.WasAlreadyApplied ? "Změna už byla dříve zpracována." : "Zásoba byla aktualizována.");
             await OnCompleted.InvokeAsync(result);
+            if (mode == AdjustmentMode.Add) await OnAdded.InvokeAsync(result);
             await CloseAsync();
         }
         catch (InsufficientStockException exception) { error = exception.Message; }

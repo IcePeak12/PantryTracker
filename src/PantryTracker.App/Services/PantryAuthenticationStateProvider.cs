@@ -9,6 +9,7 @@ public sealed class PantryAuthenticationStateProvider : AuthenticationStateProvi
     private static readonly ClaimsPrincipal Anonymous = new(new ClaimsIdentity());
     private readonly IAuthenticationService authentication;
     private Task<AuthenticationResult>? restoration;
+    private bool restorationStarted;
 
     public PantryAuthenticationStateProvider(IAuthenticationService authentication)
     {
@@ -18,8 +19,12 @@ public sealed class PantryAuthenticationStateProvider : AuthenticationStateProvi
 
     public override async Task<AuthenticationState> GetAuthenticationStateAsync()
     {
-        restoration ??= authentication.RestoreSessionAsync();
-        await restoration;
+        if (!restorationStarted)
+        {
+            restorationStarted = true;
+            restoration = authentication.RestoreSessionAsync();
+        }
+        if (restoration is not null) await restoration;
         return new AuthenticationState(CreatePrincipal(authentication.CurrentUser));
     }
 

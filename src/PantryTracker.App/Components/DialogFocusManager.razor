@@ -1,0 +1,21 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@code {
+    [Parameter] public string? ElementId { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    private IJSObjectReference? module;
+    private DotNetObjectReference<DialogFocusManager>? reference;
+    private string? openedId;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (ElementId == openedId) return;
+        module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/app.bundle.js");
+        if (openedId is not null) await module.InvokeVoidAsync("closeSheet", openedId);
+        openedId = ElementId;
+        if (openedId is not null) { reference ??= DotNetObjectReference.Create(this); await module.InvokeVoidAsync("openSheet", openedId, reference); }
+    }
+    [JSInvokable] public Task RequestClose() => OnClose.InvokeAsync();
+    public async ValueTask DisposeAsync() { if (module is not null) { try { if (openedId is not null) await module.InvokeVoidAsync("closeSheet", openedId); await module.DisposeAsync(); } catch (JSDisconnectedException) { } } reference?.Dispose(); }
+}

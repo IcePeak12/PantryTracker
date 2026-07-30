@@ -1,8 +1,10 @@
+using System.Net;
 using PantryTracker.App.Services;
 using PantryTracker.Core.Authentication;
 using PantryTracker.Core.Common;
 using PantryTracker.Supabase.Authentication;
 using PantryTracker.Supabase.Configuration;
+using PantryTracker.Supabase.Database;
 
 namespace PantryTracker.Tests;
 
@@ -36,6 +38,18 @@ public sealed class AuthenticationTests
     }
 
     [Fact]
+    public async Task AuthenticationState_DoesNotReenterRestoreWhenSessionEventIsRaisedSynchronously()
+    {
+        using var auth = new FakeAuthenticationService { RaiseSessionChangedDuringRestore = true };
+        using var provider = new PantryAuthenticationStateProvider(auth);
+
+        var state = await provider.GetAuthenticationStateAsync();
+
+        Assert.False(state.User.Identity?.IsAuthenticated);
+        Assert.Equal(1, auth.RestoreCount);
+    }
+
+    [Fact]
     public void Configuration_ExplainsMissingValues()
     {
         var exception = Assert.Throws<ConfigurationException>(() => new SupabaseConfiguration().Validate());
@@ -63,10 +77,27 @@ public sealed class AuthenticationTests
         var parameters = typeof(SupabaseAuthenticationService).GetConstructors().Single().GetParameters();
         Assert.DoesNotContain(parameters, parameter => parameter.ParameterType.Name.Contains("Logger", StringComparison.Ordinal));
     }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized, "Přihlášení vypršelo")]
+    [InlineData(HttpStatusCode.Forbidden, "nemáte v domácnosti oprávnění")]
+    [InlineData(HttpStatusCode.Conflict, "už existuje")]
+    public void DatabaseErrors_AreMappedWithoutExposingServerPayload(HttpStatusCode statusCode, string expected)
+    {
+        var exception = SupabaseRestClient.MapDatabaseError(statusCode, "sensitive server payload");
+        Assert.Contains(expected, exception.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("sensitive", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Timeout_IsMappedToRetryableNetworkError() =>
+        Assert.IsType<NetworkUnavailableException>(SupabaseRestClient.MapDatabaseError(HttpStatusCode.GatewayTimeout, "timeout"));
 }
 
 internal sealed class FakeAuthenticationService : IAuthenticationService, IDisposable
 {
+    public bool RaiseSessionChangedDuringRestore { get; set; }
+    public int RestoreCount { get; private set; }
     public ApplicationUser? User { get; set; }
     public ApplicationUser? CurrentUser => User;
     public bool IsAuthenticated => User is not null;
@@ -75,7 +106,7 @@ internal sealed class FakeAuthenticationService : IAuthenticationService, IDispo
     public Task<AuthenticationResult> RegisterAsync(string email, string password, CancellationToken cancellationToken = default) => Task.FromResult(AuthenticationResult.Success(User));
     public Task<AuthenticationResult> SignInAsync(string email, string password, CancellationToken cancellationToken = default) => Task.FromResult(AuthenticationResult.Success(User));
     public Task SignOutAsync(CancellationToken cancellationToken = default) { User = null; SessionChanged?.Invoke(this, EventArgs.Empty); return Task.CompletedTask; }
-    public Task<AuthenticationResult> RestoreSessionAsync(CancellationToken cancellationToken = default) { IsRestoring = false; return Task.FromResult(AuthenticationResult.Success(User)); }
+    public Task<AuthenticationResult> RestoreSessionAsync(CancellationToken cancellationToken = default) { RestoreCount++; if (RaiseSessionChangedDuringRestore) SessionChanged?.Invoke(this, EventArgs.Empty); IsRestoring = false; return Task.FromResult(AuthenticationResult.Success(User)); }
     public Task<AuthenticationResult> RefreshSessionAsync(CancellationToken cancellationToken = default) => Task.FromResult(AuthenticationResult.Success(User));
     public Task<AuthenticationResult> CompleteCallbackAsync(string accessToken, string refreshToken, CancellationToken cancellationToken = default) => Task.FromResult(AuthenticationResult.Success(User));
     public Task<AuthenticationResult> RequestPasswordResetAsync(string email, Uri redirectTo, CancellationToken cancellationToken = default) => Task.FromResult(AuthenticationResult.Success(null));

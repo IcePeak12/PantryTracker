@@ -1,0 +1,65 @@
+@implements IAsyncDisposable
+@inject IHouseholdRealtimeService Realtime
+@inject IOfflineSyncService Offline
+@inject IAuthenticationService Authentication
+@inject AppState State
+
+@if (Realtime.Status.State is RealtimeConnectionState.Reconnecting or RealtimeConnectionState.Unavailable && State.IsOnline)
+{
+    <div class="sync-indicator badge bg-orange-lt" role="status">Živá synchronizace se obnovuje; ruční obnovení funguje.</div>
+}
+@if (Offline.State.Pending + Offline.State.Failed > 0)
+{
+    <a class="sync-queue badge @(Offline.State.Failed > 0 ? "bg-red-lt" : "bg-blue-lt")" href="/offline" role="status">Čeká: @Offline.State.Pending · Chyby: @Offline.State.Failed</a>
+}
+
+@code {
+    private readonly SemaphoreSlim evaluationLock = new(1, 1);
+    private readonly CancellationTokenSource lifetime = new();
+    private Guid? selectedHousehold;
+    private bool lastOnline;
+    private bool disposed;
+
+    protected override async Task OnInitializedAsync()
+    {
+        State.Changed += StateChanged;
+        Authentication.SessionChanged += SessionChanged;
+        Realtime.StatusChanged += RealtimeStatusChanged;
+        Offline.StateChanged += OfflineStateChanged;
+        await Offline.GetOperationsAsync(lifetime.Token);
+        if (disposed) return;
+        await EvaluateAsync();
+    }
+
+    private void StateChanged(object? sender, EventArgs args) => _ = InvokeAsync(EvaluateAsync);
+    private void SessionChanged(object? sender, EventArgs args) => _ = InvokeAsync(EvaluateAsync);
+    private void RealtimeStatusChanged(object? sender, RealtimeStatus args) => _ = InvokeAsync(StateHasChanged);
+    private void OfflineStateChanged(object? sender, OfflineQueueState args) => _ = InvokeAsync(StateHasChanged);
+
+    private async Task EvaluateAsync()
+    {
+        if (disposed) return;
+        try { if (!await evaluationLock.WaitAsync(0, lifetime.Token)) return; }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { return; }
+        try
+        {
+            if (disposed) return;
+            var household = Authentication.IsAuthenticated ? State.ActiveMembership?.Household.Id : null;
+            if (household != selectedHousehold) { selectedHousehold = household; await Realtime.SelectHouseholdAsync(household, lifetime.Token); }
+            if (State.IsOnline && !lastOnline && Authentication.IsAuthenticated) await Offline.SynchronizeAsync(lifetime.Token);
+            lastOnline = State.IsOnline;
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+        finally { evaluationLock.Release(); }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (disposed) return;
+        disposed = true;
+        State.Changed -= StateChanged; Authentication.SessionChanged -= SessionChanged; Realtime.StatusChanged -= RealtimeStatusChanged; Offline.StateChanged -= OfflineStateChanged;
+        lifetime.Cancel();
+        await Realtime.SelectHouseholdAsync(null);
+        lifetime.Dispose();
+    }
+}

@@ -4,8 +4,11 @@ using Microsoft.Extensions.DependencyInjection;
 using PantryTracker.App.Components;
 using PantryTracker.App.Pages;
 using PantryTracker.App.Services;
+using PantryTracker.Core.Barcodes;
 using PantryTracker.Core.Households;
 using PantryTracker.Core.Inventory;
+using PantryTracker.Core.Shopping;
+using PantryTracker.Core.Thumbnails;
 
 namespace PantryTracker.Tests;
 
@@ -56,6 +59,7 @@ public sealed class ComponentTests
     public void ProductCard_ShowsMultipleLocationsAndAccessibleActions()
     {
         using var context = new BunitContext();
+        context.Services.AddSingleton<IProductThumbnailService>(new FakeThumbnailService());
         var product = InventoryRulesTests.Product("Rýže", 3, [new(Guid.NewGuid(), "Spíž", 2), new(Guid.NewGuid(), "Sklep", 1)]);
         var cut = context.Render<ProductCard>(parameters => parameters.Add(item => item.Product, product));
         Assert.Contains("Spíž 2", cut.Markup, StringComparison.Ordinal);
@@ -157,6 +161,33 @@ public sealed class ComponentTests
         Assert.Contains("zatím nemá žádné produkty", cut.Markup, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Scan_ManualEntryPreservesLeadingZeroAndShowsUnknownFlow()
+    {
+        using var context = CreateScanContext(out var scanner, out var lookup);
+        var cut = context.Render<Scan>();
+        cut.WaitForAssertion(() => Assert.Contains("Připraveno ke skenování", cut.Markup, StringComparison.Ordinal));
+        await cut.Find("button.btn-light").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+        cut.Find("#manual-barcode").Change("001234");
+        await cut.Find(".scanner-manual").SubmitAsync();
+        cut.WaitForAssertion(() => Assert.Contains("Neznámý čárový kód", cut.Markup, StringComparison.Ordinal));
+        Assert.Equal("001234", lookup.LastCode);
+        Assert.True(scanner.PauseCalls > 0);
+    }
+
+    [Fact]
+    public async Task Scan_ShowsUnsupportedCameraAndStopsOnDispose()
+    {
+        using var context = CreateScanContext(out var scanner, out _);
+        scanner.StartError = new BarcodeScannerException(BarcodeScannerError.NotSupported, "Tento prohlížeč nepodporuje použití kamery.");
+        var cut = context.Render<Scan>();
+        cut.WaitForAssertion(() => Assert.Contains("nepodporuje použití kamery", cut.Markup, StringComparison.OrdinalIgnoreCase));
+        await ((IAsyncDisposable)cut.Instance).DisposeAsync();
+        cut.Dispose();
+        Assert.True(scanner.StopCalls > 0);
+        Assert.True(scanner.DisposeCalls > 0);
+    }
+
     private static BunitContext CreateStockContext(out AppState state, out FakeInventoryCommand command)
     {
         var context = new BunitContext();
@@ -168,6 +199,74 @@ public sealed class ComponentTests
         context.Services.AddSingleton(new ToastService());
         return context;
     }
+
+    private static BunitContext CreateScanContext(out FakeBarcodeScanner scanner, out FakeBarcodeLookup lookup)
+    {
+        var context = new BunitContext();
+        context.JSInterop.Mode = Bunit.JSRuntimeMode.Loose;
+        var state = new AppState();
+        var membership = HouseholdSelectionTests.Membership("Domov", HouseholdRole.Member);
+        state.SetMemberships([membership], membership);
+        scanner = new FakeBarcodeScanner(); lookup = new FakeBarcodeLookup();
+        context.Services.AddSingleton(state);
+        context.Services.AddSingleton<IBarcodeScanner>(scanner);
+        context.Services.AddSingleton<IBarcodeLookupService>(lookup);
+        context.Services.AddSingleton<IBarcodeCatalogService>(new FakeBarcodeCatalog());
+        context.Services.AddSingleton<IInventoryQueryService>(new EmptyInventoryQuery());
+        context.Services.AddSingleton<IInventoryCommandService>(new FakeInventoryCommand());
+        context.Services.AddSingleton<IShoppingListService>(new FakeShoppingList());
+        context.Services.AddSingleton<ILocalPreferenceStore>(new FakePreferences());
+        context.Services.AddSingleton(new ToastService());
+        return context;
+    }
+}
+
+internal sealed class FakeBarcodeScanner : IBarcodeScanner
+{
+    public event EventHandler<BarcodeScanResult>? Detected;
+    public BarcodeScannerException? StartError { get; set; }
+    public int PauseCalls { get; private set; }
+    public int StopCalls { get; private set; }
+    public int DisposeCalls { get; private set; }
+    public void Emit(BarcodeScanResult result) => Detected?.Invoke(this, result);
+    public Task<BarcodeScannerState> StartAsync(string videoElementId, BarcodeScannerOptions options, CancellationToken cancellationToken = default) => StartError is null ? Task.FromResult(new BarcodeScannerState(true, false, false, [])) : Task.FromException<BarcodeScannerState>(StartError);
+    public Task PauseAsync(CancellationToken cancellationToken = default) { PauseCalls++; return Task.CompletedTask; }
+    public Task ResumeAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    public Task StopAsync(CancellationToken cancellationToken = default) { StopCalls++; return Task.CompletedTask; }
+    public Task<BarcodeScannerState> SwitchCameraAsync(string cameraId, CancellationToken cancellationToken = default) => Task.FromResult(new BarcodeScannerState(true, false, false, [], cameraId));
+    public Task SetTorchAsync(bool enabled, CancellationToken cancellationToken = default) => Task.CompletedTask;
+    public ValueTask DisposeAsync() { DisposeCalls++; Detected = null; return ValueTask.CompletedTask; }
+}
+
+internal sealed class FakeBarcodeLookup : IBarcodeLookupService
+{
+    public string? LastCode { get; private set; }
+    public Task<BarcodeLookupResult?> FindAsync(Guid householdId, string code, bool includeInactive = true, CancellationToken cancellationToken = default) { LastCode = code; return Task.FromResult<BarcodeLookupResult?>(null); }
+}
+
+internal sealed class FakeBarcodeCatalog : IBarcodeCatalogService
+{
+    public Task<IReadOnlyList<BarcodeProductChoice>> SearchProductsAsync(Guid householdId, string search, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<BarcodeProductChoice>>([]);
+    public Task<BarcodeCatalogMutationResult> AttachAsync(AttachBarcodeRequest request, CancellationToken cancellationToken = default) => Task.FromResult(new BarcodeCatalogMutationResult(request.ProductId, Guid.NewGuid(), false));
+    public Task<BarcodeCatalogMutationResult> CreateProductWithBarcodeAsync(CreateProductWithBarcodeRequest request, CancellationToken cancellationToken = default) => Task.FromResult(new BarcodeCatalogMutationResult(Guid.NewGuid(), Guid.NewGuid(), false));
+}
+
+internal sealed class FakeShoppingList : IShoppingListService
+{
+    public Task<ShoppingListSnapshot> GetAsync(Guid householdId, CancellationToken cancellationToken = default) => Task.FromResult(new ShoppingListSnapshot([], []));
+    public Task<ShoppingListItem> AddAsync(AddShoppingItem item, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    public Task SetCompletedAsync(Guid householdId, Guid itemId, bool completed, CancellationToken cancellationToken = default) => Task.CompletedTask;
+    public Task DeleteAsync(Guid householdId, Guid itemId, CancellationToken cancellationToken = default) => Task.CompletedTask;
+    public Task CompleteForProductAsync(Guid householdId, Guid productId, CancellationToken cancellationToken = default) => Task.CompletedTask;
+}
+
+internal sealed class FakeThumbnailService : IProductThumbnailService
+{
+    public string CreateStoragePath(Guid householdId, Guid productId, string extension) => ThumbnailRules.CreateStoragePath(householdId, productId, Guid.NewGuid(), extension);
+    public Task<string?> GetSignedUrlAsync(string? storagePath, CancellationToken cancellationToken = default) => Task.FromResult(storagePath);
+    public Task<string> ReplaceAsync(ThumbnailUpload upload, string? previousPath, CancellationToken cancellationToken = default) => Task.FromResult(string.Empty);
+    public Task RemoveAsync(Guid householdId, Guid productId, string storagePath, CancellationToken cancellationToken = default) => Task.CompletedTask;
+    public void Invalidate(string storagePath) { }
 }
 
 internal sealed class FakePreferences : ILocalPreferenceStore

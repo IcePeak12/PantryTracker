@@ -1,8 +1,7 @@
 @inject NavigationManager Navigation
 
 <article class="card product-card p-2" aria-labelledby="product-@Product.Id">
-    @if (!string.IsNullOrWhiteSpace(Product.ThumbnailUrl)) { <img class="product-thumb" src="@Product.ThumbnailUrl" alt="" loading="lazy" /> }
-    else { <div class="product-thumb d-grid place-items-center" aria-hidden="true">▧</div> }
+    <ProductThumbnail StoragePath="Product.ThumbnailUrl" ProductName="Product.Name" Category="Product.Category" />
     <button class="btn btn-link text-start text-body text-decoration-none p-0 overflow-hidden" @onclick="OpenDetail">
         <strong id="product-@Product.Id" class="d-block text-truncate">@Product.Name</strong>
         <small class="text-secondary d-block text-truncate">@(Product.Category ?? "Bez kategorie")</small>

@@ -1,0 +1,8 @@
+.admin-tabs { display: flex; gap: .5rem; overflow-x: auto; padding-bottom: .25rem; }
+.admin-tabs .btn { flex: 0 0 auto; }
+.admin-filter-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.admin-card-grid { display: grid; gap: .75rem; }
+.product-thumb-placeholder { width: 3.25rem; height: 3.25rem; border-radius: .75rem; display: grid; place-items: center; background: var(--tblr-bg-surface-secondary); font-size: 1.5rem; flex: 0 0 auto; }
+.admin-thumbnail-preview { width: 8rem; height: 8rem; display: block; margin-bottom: .75rem; object-fit: cover; border-radius: .75rem; }
+.admin-editor { max-height: 94dvh; overflow-y: auto; }
+@media (min-width: 768px) { .admin-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .admin-filter-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

@@ -7,6 +7,9 @@
 .bottom-nav__link { display: grid; place-items: center; gap: .2rem; min-height: var(--pt-bottom-nav-height); color: var(--tblr-secondary); text-decoration: none; font-size: .75rem; }
 .bottom-nav__scan { width: 3.75rem; height: 3.75rem; margin-top: -1.25rem; border-radius: 50%; color: white; background: var(--tblr-primary); box-shadow: var(--tblr-shadow-card); }
 .nav-icon { width: 1.4rem; height: 1.4rem; stroke: currentColor; fill: none; stroke-width: 2; }
+.sync-indicator, .sync-queue { position: fixed; z-index: 1040; right: 1rem; bottom: calc(var(--pt-bottom-nav-height) + var(--pt-safe-bottom) + .75rem); max-width: calc(100vw - 2rem); white-space: normal; text-align: left; }
+.sync-queue { left: 1rem; right: auto; text-decoration: none; }
+.pwa-update { position: fixed; z-index: 1050; inset: auto 1rem calc(var(--pt-bottom-nav-height) + var(--pt-safe-bottom) + 3rem); display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; box-shadow: var(--tblr-shadow-card); }
 
 @media (min-width: 992px) {
   .app-sidebar { display: flex; position: fixed; inset: 0 auto 0 0; width: var(--pt-sidebar-width); }

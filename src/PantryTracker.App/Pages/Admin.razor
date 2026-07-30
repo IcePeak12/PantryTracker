@@ -1,13 +1,108 @@
 @page "/admin"
 @attribute [Authorize]
+@implements IDisposable
 @inject AppState State
-@inject NavigationManager Navigation
+@inject ICatalogAdministrationService Catalog
+@inject IThumbnailProcessor ThumbnailProcessor
+@inject IProductThumbnailService Thumbnails
+@inject ToastService Toasts
+
 <PageTitle>Administrace – PantryTracker</PageTitle>
-@if (State.ActiveMembership?.Role is HouseholdRole.Owner or HouseholdRole.Admin)
+<NavigationLock ConfirmExternalNavigation="dirty" />
+
+@if (State.ActiveMembership?.Role is not (HouseholdRole.Owner or HouseholdRole.Admin))
 {
-    <h1>Administrace</h1><div class="card"><div class="card-body">Správa katalogu a domácnosti bude navazovat na zde připravenou chráněnou route.</div></div>
+    <h1>Přístup odepřen</h1><div class="alert alert-danger" role="alert">Administraci mohou otevřít pouze správci a vlastníci domácnosti.</div>
 }
 else
 {
-    <h1>Přístup odepřen</h1><div class="alert alert-danger" role="alert">Administraci mohou otevřít pouze správci a vlastníci domácnosti.</div>
+    <header class="mb-3"><h1 class="mb-1">Administrace katalogu</h1><p class="text-secondary">@State.ActiveMembership.Household.Name</p></header>
+    @if (!State.IsOnline) { <div class="alert alert-warning" role="alert">Administrace katalogu vyžaduje připojení. Offline skladové změny spravujte ve frontě.</div> }
+    <nav class="admin-tabs" aria-label="Sekce administrace">@foreach (var item in Enum.GetValues<AdminSection>()) { <button class="btn @(section == item ? "btn-primary" : "btn-outline-secondary")" @onclick="() => SelectSection(item)">@SectionLabel(item)</button> }</nav>
+    @if (error is not null) { <div class="alert alert-danger mt-3" role="alert">@error</div> }
+    @if (loading) { <div class="text-center py-5"><div class="spinner-border" aria-hidden="true"></div><p>Načítám katalog…</p></div> }
+    else if (snapshot is null) { <div class="empty mt-3"><p class="empty-title">Katalog se nepodařilo načíst.</p><button class="btn btn-primary" @onclick="LoadAsync">Zkusit znovu</button></div> }
+    else if (section == AdminSection.Products)
+    {
+        <section class="mt-3" aria-labelledby="products-title"><h2 id="products-title">Produkty</h2>
+            <div class="card mb-3"><div class="card-body"><label class="visually-hidden" for="admin-search">Hledat produkt</label><input id="admin-search" class="form-control" type="search" placeholder="Hledat produkt…" @bind="search" @bind:event="oninput" /><div class="admin-filter-grid mt-2"><label><input type="checkbox" @bind="activeOnly" /> jen aktivní</label><label><input type="checkbox" @bind="missingBarcode" /> bez barcode</label><label><input type="checkbox" @bind="missingThumbnail" /> bez obrázku</label><label><input type="checkbox" @bind="lowStock" /> nízká zásoba</label></div></div></div>
+            <div class="admin-card-grid">@foreach (var product in FilteredProducts) { <article class="card"><div class="card-body"><div class="d-flex gap-3"><div class="product-thumb-placeholder" aria-hidden="true">@product.Name[0]</div><div class="flex-fill"><h3 class="h3 mb-1">@product.Name</h3><div class="text-secondary">@product.TotalQuantity.ToString("0.###") @InventoryRules.FormatUnit(product.Unit) · @product.Barcodes.Count kódů</div></div><span class="badge @(product.IsActive ? "bg-green-lt" : "bg-secondary-lt")">@(product.IsActive ? "Aktivní" : "Neaktivní")</span></div><button class="btn btn-outline-primary w-100 mt-3" @onclick="() => EditProduct(product)">Upravit</button></div></article> }</div>
+        </section>
+    }
+    else if (section == AdminSection.Barcodes)
+    {
+        <section class="mt-3"><div class="d-flex justify-content-between align-items-center"><h2>Čárové kódy</h2><a class="btn btn-primary" href="/scan">Přidat kamerou</a></div><div class="admin-card-grid">@foreach (var product in snapshot.Products) { @foreach (var barcode in product.Barcodes) { <article class="card"><div class="card-body"><h3 class="h3">@product.Name</h3><code>@barcode.Code</code><div>@BarcodeRules.ToDatabaseValue(barcode.Format) · @barcode.PackageQuantity.ToString("0.###") @InventoryRules.FormatUnit(product.Unit)</div><div class="text-secondary">@barcode.Brand @barcode.Label</div><button class="btn btn-outline-primary w-100 mt-2" @onclick="() => EditBarcode(product, barcode)">Upravit</button></div></article> } }</div></section>
+    }
+    else if (section == AdminSection.Categories)
+    {
+        <section class="mt-3"><div class="d-flex justify-content-between"><h2>Kategorie</h2><button class="btn btn-primary" @onclick="() => EditSimple(null, true)">Přidat</button></div><div class="admin-card-grid">@foreach (var item in snapshot.Categories) { <article class="card"><div class="card-body"><h3 class="h3">@item.Name</h3><div class="text-secondary">Pořadí @item.SortOrder · @(item.IsActive ? "aktivní" : "neaktivní")</div><button class="btn btn-outline-primary w-100 mt-2" @onclick="() => EditSimple((item.Id,item.Name,item.Icon,item.SortOrder,item.IsActive,false), true)">Upravit</button></div></article> }</div></section>
+    }
+    else
+    {
+        <section class="mt-3"><div class="d-flex justify-content-between"><h2>Skladová místa</h2><button class="btn btn-primary" @onclick="() => EditSimple(null, false)">Přidat</button></div><div class="admin-card-grid">@foreach (var item in snapshot.Locations) { <article class="card"><div class="card-body"><h3 class="h3">@item.Name</h3><div class="text-secondary">Pořadí @item.SortOrder · @(item.IsActive ? "aktivní" : "neaktivní")</div>@if (item.TotalQuantity > 0) { <div class="alert alert-warning mt-2 mb-0">Místo s nenulovou zásobou nelze deaktivovat.</div> }<button class="btn btn-outline-primary w-100 mt-2" @onclick="() => EditSimple((item.Id,item.Name,item.Icon,item.SortOrder,item.IsActive,item.TotalQuantity > 0), false)">Upravit</button></div></article> }</div></section>
+    }
+}
+
+@if (productForm is not null && snapshot is not null)
+{
+    var source = snapshot.Products.Single(item => item.Id == productForm.Id);
+    <div class="sheet-backdrop"><section class="stock-sheet admin-editor" role="dialog" aria-modal="true" aria-labelledby="edit-product-title"><header class="d-flex justify-content-between"><h2 id="edit-product-title">Upravit produkt</h2><button class="btn-close" @onclick="CloseProduct" aria-label="Zavřít"></button></header>
+        <EditForm Model="productForm" OnValidSubmit="SaveProductAsync"><DataAnnotationsValidator /><ValidationSummary />
+            <label class="form-label mt-2" for="product-name">Název</label><InputText id="product-name" class="form-control" @bind-Value="productForm.Name" />
+            <label class="form-label mt-2" for="product-category">Kategorie</label><InputSelect id="product-category" class="form-select" @bind-Value="productForm.CategoryId"><option value="">Bez kategorie</option>@foreach (var category in snapshot.Categories.Where(item => item.IsActive)) { <option value="@category.Id">@category.Name</option> }</InputSelect>
+            <div class="row g-2 mt-1"><div class="col-6"><label class="form-label" for="product-unit">Jednotka</label><InputSelect id="product-unit" class="form-select" @bind-Value="productForm.Unit" disabled="@(source.TotalQuantity != 0 || source.HasTransactions)">@foreach (var unit in Enum.GetValues<StockUnit>()) { <option value="@unit">@InventoryRules.FormatUnit(unit)</option> }</InputSelect><div class="form-hint">Jednotku nelze změnit, pokud existují zásoby nebo transakce.</div></div><div class="col-6"><label class="form-label" for="product-minimum">Minimum</label><InputNumber id="product-minimum" class="form-control" min="0" @bind-Value="productForm.Minimum" /></div></div>
+            <label class="form-label mt-2" for="product-location">Výchozí místo</label><InputSelect id="product-location" class="form-select" @bind-Value="productForm.LocationId"><option value="">Bez výchozího místa</option>@foreach (var location in snapshot.Locations.Where(item => item.IsActive)) { <option value="@location.Id">@location.Name</option> }</InputSelect>
+            <label class="form-check mt-3"><InputCheckbox class="form-check-input" @bind-Value="productForm.IsActive" /><span class="form-check-label">Aktivní produkt</span></label>
+            <fieldset class="mt-3"><legend class="h3">Thumbnail</legend>@if (thumbnailPreview is not null) { <img class="admin-thumbnail-preview" src="@thumbnailPreview" alt="Náhled nového thumbnailu" /> }<InputFile class="form-control" OnChange="ThumbnailChangedAsync" accept="image/jpeg,image/png,image/webp" capture="environment" aria-label="Vybrat nebo vyfotit obrázek produktu" /><div class="form-hint">Obrázek se ořízne na čtverec a zmenší nejvýše na 256 × 256 px.</div>@if (source.ThumbnailPath is not null) { <button type="button" class="btn btn-outline-danger mt-2" @onclick="() => RemoveThumbnailAsync(source)">Odstranit obrázek</button> }</fieldset>
+            <div class="alert alert-info mt-3">Aktuální zásoba je @source.TotalQuantity.ToString("0.###") @InventoryRules.FormatUnit(source.Unit). Tento údaj je pouze informativní.</div>
+            <div class="d-grid gap-2 mt-3"><button class="btn btn-primary btn-lg" type="submit" disabled="@saving">Uložit změny</button><button class="btn btn-ghost-secondary" type="button" @onclick="CloseProduct">Zrušit</button></div>
+        </EditForm>
+    </section></div>
+}
+
+@if (barcodeForm.ProductId != Guid.Empty)
+{
+    <div class="sheet-backdrop"><section class="stock-sheet" role="dialog" aria-modal="true" aria-labelledby="barcode-editor-title"><h2 id="barcode-editor-title">Upravit barcode</h2><EditForm Model="barcodeForm" OnValidSubmit="SaveBarcodeAsync"><label class="form-label" for="barcode-code">Kód</label><InputText id="barcode-code" class="form-control" @bind-Value="barcodeForm.Code" /><label class="form-label mt-2" for="barcode-format">Formát</label><InputSelect id="barcode-format" class="form-select" @bind-Value="barcodeForm.Format">@foreach (var format in Enum.GetValues<BarcodeFormat>()) { <option value="@format">@BarcodeRules.ToDatabaseValue(format)</option> }</InputSelect><label class="form-label mt-2" for="barcode-package">Velikost balení</label><InputNumber id="barcode-package" class="form-control" min="0.001" @bind-Value="barcodeForm.PackageQuantity" /><div class="row g-2 mt-1"><div class="col-6"><label class="form-label" for="barcode-brand">Značka</label><InputText id="barcode-brand" class="form-control" @bind-Value="barcodeForm.Brand" /></div><div class="col-6"><label class="form-label" for="barcode-label">Popis balení</label><InputText id="barcode-label" class="form-control" @bind-Value="barcodeForm.Label" /></div></div><label class="form-check mt-3"><InputCheckbox class="form-check-input" @bind-Value="barcodeForm.IsActive" /><span class="form-check-label">Aktivní</span></label><div class="form-hint">Kód použitý v historii se deaktivuje, nemaže.</div><div class="d-grid gap-2 mt-3"><button class="btn btn-primary" disabled="@saving">Uložit</button><button class="btn btn-ghost-secondary" type="button" @onclick="CloseBarcode">Zrušit</button></div></EditForm></section></div>
+}
+
+@if (simpleForm.Visible)
+{
+    <div class="sheet-backdrop"><section class="stock-sheet" role="dialog" aria-modal="true"><h2>@(simpleForm.Id is null ? "Přidat" : "Upravit") @(simpleIsCategory ? "kategorii" : "místo")</h2><EditForm Model="simpleForm" OnValidSubmit="SaveSimpleAsync"><label class="form-label">Název</label><InputText class="form-control" @bind-Value="simpleForm.Name" /><label class="form-label mt-2">Ikona Tabler</label><InputText class="form-control" @bind-Value="simpleForm.Icon" /><label class="form-label mt-2">Pořadí</label><InputNumber class="form-control" @bind-Value="simpleForm.SortOrder" /><label class="form-check mt-3"><InputCheckbox class="form-check-input" @bind-Value="simpleForm.IsActive" disabled="@simpleForm.Locked" /><span class="form-check-label">Aktivní</span></label><div class="d-grid gap-2 mt-3"><button class="btn btn-primary" disabled="@saving">Uložit</button><button type="button" class="btn btn-ghost-secondary" @onclick="CloseSimple">Zrušit</button></div></EditForm></section></div>
+}
+
+<DialogFocusManager ElementId="@ActiveDialogId" OnClose="CloseEditors" />
+
+@code {
+    private readonly CancellationTokenSource disposal = new();
+    private CatalogSnapshot? snapshot;
+    private AdminSection section;
+    private bool loading = true, saving, dirty, activeOnly, missingBarcode, missingThumbnail, lowStock, simpleIsCategory;
+    private string search = string.Empty;
+    private string? error, thumbnailPreview;
+    private ProductForm? productForm;
+    private BarcodeForm barcodeForm = new();
+    private SimpleForm simpleForm = new();
+    protected override Task OnInitializedAsync() => LoadAsync();
+    private async Task LoadAsync() { if (State.ActiveMembership is null) { loading = false; return; } loading = true; error = null; try { snapshot = await Catalog.GetAsync(State.ActiveMembership.Household.Id, disposal.Token); } catch (Exception exception) when (exception is not OperationCanceledException) { snapshot = null; error = "Katalog se nepodařilo načíst."; } finally { loading = false; } }
+    private void SelectSection(AdminSection value) { section = value; error = null; CloseEditors(); }
+    private IEnumerable<CatalogProduct> FilteredProducts => (snapshot?.Products ?? []).Where(item => item.Name.Contains(search, StringComparison.CurrentCultureIgnoreCase) && (!activeOnly || item.IsActive) && (!missingBarcode || item.Barcodes.Count == 0) && (!missingThumbnail || item.ThumbnailPath is null) && (!lowStock || item.TotalQuantity <= item.MinimumQuantity));
+    private string? ActiveDialogId => productForm is not null || barcodeForm.ProductId != Guid.Empty || simpleForm.Visible ? "selector:.sheet-backdrop [role='dialog']" : null;
+    private void EditProduct(CatalogProduct product) { productForm = new(product); dirty = true; thumbnailPreview = null; }
+    private async Task SaveProductAsync() { if (saving || productForm is null || State.ActiveMembership is null) return; saving = true; try { await Catalog.SaveProductAsync(new(State.ActiveMembership.Household.Id, productForm.Id, productForm.Name, productForm.CategoryId, productForm.Unit, productForm.Minimum, productForm.LocationId, productForm.IsActive), disposal.Token); CloseProduct(); Toasts.Success("Produkt byl uložen."); await LoadAsync(); } catch (Exception exception) { error = exception.Message; } finally { saving = false; } }
+    private void CloseProduct() { productForm = null; dirty = false; thumbnailPreview = null; }
+    private async Task ThumbnailChangedAsync(InputFileChangeEventArgs args) { if (productForm is null || State.ActiveMembership is null) return; saving = true; try { var processed = await ThumbnailProcessor.ProcessAsync(args.File, disposal.Token); thumbnailPreview = processed.PreviewUrl; var source = snapshot!.Products.Single(item => item.Id == productForm.Id); await Thumbnails.ReplaceAsync(new(State.ActiveMembership.Household.Id, productForm.Id, processed), source.ThumbnailPath, disposal.Token); Toasts.Success("Obrázek produktu byl nahrán."); await LoadAsync(); } catch (Exception exception) { error = exception.Message; } finally { saving = false; } }
+    private async Task RemoveThumbnailAsync(CatalogProduct product) { if (product.ThumbnailPath is null || State.ActiveMembership is null) return; await Thumbnails.RemoveAsync(State.ActiveMembership.Household.Id, product.Id, product.ThumbnailPath, disposal.Token); Toasts.Success("Obrázek produktu byl odstraněn."); await LoadAsync(); }
+    private void EditBarcode(CatalogProduct product, CatalogBarcode barcode) { barcodeForm = new(barcode, product.Id); dirty = true; }
+    private async Task SaveBarcodeAsync() { if (saving || State.ActiveMembership is null) return; saving = true; try { await Catalog.SaveBarcodeAsync(new(State.ActiveMembership.Household.Id, barcodeForm.Id, barcodeForm.ProductId, barcodeForm.Code, barcodeForm.Format, barcodeForm.Brand, barcodeForm.Label, barcodeForm.PackageQuantity, barcodeForm.IsActive), disposal.Token); CloseBarcode(); await LoadAsync(); } catch (Exception exception) { error = exception.Message; } finally { saving = false; } }
+    private void CloseBarcode() { barcodeForm = new(); dirty = false; }
+    private void EditSimple((Guid Id,string Name,string? Icon,int SortOrder,bool IsActive,bool Locked)? item, bool category) { simpleIsCategory = category; simpleForm = item is null ? new() { Visible = true } : new() { Visible = true, Id = item.Value.Id, Name = item.Value.Name, Icon = item.Value.Icon, SortOrder = item.Value.SortOrder, IsActive = item.Value.IsActive, Locked = item.Value.Locked }; dirty = true; }
+    private async Task SaveSimpleAsync() { if (saving || State.ActiveMembership is null) return; saving = true; try { if (simpleIsCategory) await Catalog.SaveCategoryAsync(new(State.ActiveMembership.Household.Id, simpleForm.Id, simpleForm.Name, simpleForm.Icon, simpleForm.SortOrder, simpleForm.IsActive), disposal.Token); else await Catalog.SaveLocationAsync(new(State.ActiveMembership.Household.Id, simpleForm.Id, simpleForm.Name, simpleForm.Icon, simpleForm.SortOrder, simpleForm.IsActive), disposal.Token); CloseSimple(); await LoadAsync(); } catch (Exception exception) { error = exception.Message; } finally { saving = false; } }
+    private void CloseSimple() { simpleForm = new(); dirty = false; }
+    private void CloseEditors() { CloseProduct(); CloseBarcode(); CloseSimple(); }
+    private static string SectionLabel(AdminSection value) => value switch { AdminSection.Products => "Produkty", AdminSection.Barcodes => "Čárové kódy", AdminSection.Categories => "Kategorie", _ => "Skladová místa" };
+    public void Dispose() { disposal.Cancel(); disposal.Dispose(); }
+    private enum AdminSection { Products, Barcodes, Categories, Locations }
+    private sealed class ProductForm(CatalogProduct product) { public Guid Id { get; } = product.Id; public string Name { get; set; } = product.Name; public Guid? CategoryId { get; set; } = product.CategoryId; public StockUnit Unit { get; set; } = product.Unit; public decimal Minimum { get; set; } = product.MinimumQuantity; public Guid? LocationId { get; set; } = product.DefaultLocationId; public bool IsActive { get; set; } = product.IsActive; }
+    private sealed class BarcodeForm { public BarcodeForm() { } public BarcodeForm(CatalogBarcode barcode, Guid productId) { Id=barcode.Id;ProductId=productId;Code=barcode.Code;Format=barcode.Format;Brand=barcode.Brand;Label=barcode.Label;PackageQuantity=barcode.PackageQuantity;IsActive=barcode.IsActive; } public Guid? Id { get; set; } public Guid ProductId { get; set; } public string Code { get; set; } = string.Empty; public BarcodeFormat Format { get; set; } public string? Brand { get; set; } public string? Label { get; set; } public decimal PackageQuantity { get; set; }=1; public bool IsActive { get; set; }=true; }
+    private sealed class SimpleForm { public bool Visible { get; set; } public Guid? Id { get; set; } public string Name { get; set; }=string.Empty; public string? Icon { get; set; } public int SortOrder { get; set; } public bool IsActive { get; set; }=true; public bool Locked { get; set; } }
 }

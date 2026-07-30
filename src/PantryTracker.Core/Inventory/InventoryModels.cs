@@ -53,7 +53,7 @@ public sealed record InventoryChange(
     Guid ClientOperationId,
     Guid? BarcodeId = null);
 
-public sealed record InventoryChangeResult(Guid TransactionId, decimal NewQuantity, bool WasAlreadyApplied);
+public sealed record InventoryChangeResult(Guid TransactionId, decimal NewQuantity, bool WasAlreadyApplied, bool IsQueued = false);
 
 public interface IInventoryQueryService
 {

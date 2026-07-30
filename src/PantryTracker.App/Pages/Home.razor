@@ -70,7 +70,7 @@ else
         <section class="inventory-grid" aria-label="Produkty">
             @foreach (var product in visibleProducts)
             {
-                <ProductCard Product="product" SelectedLocationId="selectedLocation" OnAdd="() => OpenAdjustment(product, AdjustmentMode.Add)" OnRemove="() => OpenAdjustment(product, AdjustmentMode.Remove)" />
+                <ProductCard @key="product.Id" Product="product" SelectedLocationId="selectedLocation" OnAdd="() => OpenAdjustment(product, AdjustmentMode.Add)" OnRemove="() => OpenAdjustment(product, AdjustmentMode.Remove)" />
             }
         </section>
     }

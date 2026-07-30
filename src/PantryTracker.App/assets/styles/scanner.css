@@ -1,0 +1,11 @@
+.scanner-page { position: fixed; inset: 0; z-index: 1035; background: #111; color: #fff; overflow: hidden; }
+.scanner-video { width: 100%; height: 100%; object-fit: cover; }
+.scanner-shade { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0, 0, 0, .25); }
+.scanner-region { width: min(82vw, 34rem); height: min(32vh, 15rem); border: 3px solid #fff; border-radius: 1rem; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .42), inset 0 0 1.5rem rgba(32, 107, 196, .3); }
+.scanner-header { position: absolute; top: max(1rem, env(safe-area-inset-top)); inset-inline: 1rem; display: grid; grid-template-columns: 3rem 1fr 3rem; align-items: start; gap: .5rem; }
+.scanner-circle { width: 3rem; height: 3rem; padding: 0; border-radius: 50%; background: rgba(0, 0, 0, .58); color: #fff; font-size: 1.5rem; }
+.scanner-status { position: absolute; top: 22%; left: 50%; width: min(90vw, 30rem); transform: translateX(-50%); text-align: center; text-shadow: 0 1px 3px #000; }
+.scanner-controls { position: absolute; bottom: max(1.25rem, env(safe-area-inset-bottom)); left: 50%; width: min(92vw, 28rem); transform: translateX(-50%); display: grid; gap: .6rem; }
+.scanner-manual { padding: .75rem; border-radius: .75rem; background: rgba(0, 0, 0, .72); }
+.unknown-barcode-sheet { max-height: 92dvh; overflow-y: auto; }
+@media (min-width: 768px) { .scanner-region { width: 36rem; height: 15rem; } }

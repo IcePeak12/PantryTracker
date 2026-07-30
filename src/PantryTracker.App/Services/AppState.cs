@@ -11,6 +11,7 @@ public sealed class AppState
     public string? Error { get; private set; }
     public event EventHandler? Changed;
     public event EventHandler<Guid>? InventoryRefreshRequested;
+    public event EventHandler? ShoppingRefreshRequested;
 
     public void StartLoading() { IsLoading = true; Error = null; Notify(); }
     public void SetMemberships(IReadOnlyList<HouseholdMembership> memberships, HouseholdMembership? active) { Memberships = memberships; ActiveMembership = active; IsLoading = false; Error = null; Notify(); }
@@ -18,6 +19,7 @@ public sealed class AppState
     public void SetError(string message) { IsLoading = false; Error = message; Notify(); }
     public void SetOnline(bool online) { IsOnline = online; Notify(); }
     public void RequestInventoryRefresh(Guid productId) => InventoryRefreshRequested?.Invoke(this, productId);
+    public void RequestShoppingRefresh() => ShoppingRefreshRequested?.Invoke(this, EventArgs.Empty);
     public void Clear() { Memberships = []; ActiveMembership = null; Error = null; IsLoading = false; Notify(); }
     private void Notify() => Changed?.Invoke(this, EventArgs.Empty);
 }

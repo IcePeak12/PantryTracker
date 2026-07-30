@@ -1,4 +1,71 @@
 @page "/shopping"
 @attribute [Authorize]
+@implements IDisposable
+@inject IShoppingListService ShoppingList
+@inject IInventoryQueryService Inventory
+@inject AppState State
+@inject ToastService Toasts
+@inject ILocalPreferenceStore Preferences
+
 <PageTitle>Nákup – PantryTracker</PageTitle>
-<h1>Nákup</h1><div class="empty"><p class="empty-title">Nákupní seznam je připravený pro další rozšíření.</p></div>
+<header class="mb-3"><h1 class="mb-1">Nákupní seznam</h1><p class="text-secondary mb-0">Položky pro domácnost @State.ActiveMembership?.Household.Name</p></header>
+<label class="form-check form-switch mb-3"><input class="form-check-input" type="checkbox" checked="@completeOnScan" @onchange="CompleteOnScanChangedAsync" /><span class="form-check-label">Po přidání stejného naskenovaného produktu označit položku automaticky jako koupenou</span></label>
+
+<section class="card mb-3" aria-labelledby="add-shopping-title"><div class="card-body">
+    <h2 id="add-shopping-title" class="h3">Přidat položku</h2>
+    @if (error is not null) { <div class="alert alert-danger" role="alert">@error</div> }
+    <EditForm Model="form" OnValidSubmit="AddAsync"><ValidationSummary /><div class="btn-group w-100 mb-3" role="group" aria-label="Typ položky"><button type="button" class="btn @(form.UseProduct ? "btn-primary" : "btn-outline-secondary")" @onclick="() => form.UseProduct = true">Produkt</button><button type="button" class="btn @(!form.UseProduct ? "btn-primary" : "btn-outline-secondary")" @onclick="() => form.UseProduct = false">Vlastní text</button></div>
+        @if (form.UseProduct) { <label class="form-label" for="shopping-product">Produkt</label><InputSelect id="shopping-product" class="form-select" @bind-Value="form.ProductId"><option value="">Vyberte produkt</option>@foreach (var product in inventory?.Products ?? []) { <option value="@product.Id">@product.Name</option> }</InputSelect> }
+        else { <label class="form-label" for="shopping-text">Položka</label><InputText id="shopping-text" class="form-control" placeholder="Např. houbičky na nádobí" @bind-Value="form.Text" /> }
+        <div class="row g-2 mt-1"><div class="col-7"><label class="form-label" for="shopping-quantity">Množství</label><InputNumber id="shopping-quantity" class="form-control" min="0.001" @bind-Value="form.Quantity" /></div><div class="col-5"><label class="form-label" for="shopping-unit">Jednotka</label><InputSelect id="shopping-unit" class="form-select" @bind-Value="form.Unit">@foreach (var unit in Enum.GetValues<StockUnit>()) { <option value="@unit">@InventoryRules.FormatUnit(unit)</option> }</InputSelect></div></div>
+        <button class="btn btn-primary w-100 mt-3" type="submit" disabled="@submitting">Přidat na seznam</button>
+    </EditForm>
+</div></section>
+
+@if (loading) { <div class="text-center py-5"><div class="spinner-border" aria-hidden="true"></div><p>Načítám seznam…</p></div> }
+else if (snapshot is null) { <div class="empty"><p class="empty-title">Seznam se nepodařilo načíst.</p><button class="btn btn-primary" @onclick="LoadAsync">Zkusit znovu</button></div> }
+else
+{
+    var pending = snapshot.Items.Where(item => !item.IsCompleted).ToArray();
+    if (pending.Length == 0) { <div class="empty card mb-3"><div class="card-body"><p class="empty-title">Nákupní seznam je prázdný.</p><p class="empty-subtitle text-secondary">Přidejte vlastní položku nebo některý návrh.</p></div></div> }
+    else { <section class="shopping-list mb-4" aria-labelledby="pending-title"><h2 id="pending-title" class="h3">Koupit</h2>@foreach (var item in pending) { <article @key="item.Id" class="card mb-2"><div class="card-body d-flex align-items-center gap-3"><button class="shopping-check btn btn-outline-primary" @onclick="() => CompleteAsync(item, true)" aria-label="Označit @item.Text jako koupené">✓</button><div class="flex-fill"><strong>@item.Text</strong><div class="text-secondary">@item.RequestedQuantity.ToString("0.###") @InventoryRules.FormatUnit(item.Unit) · @(item.ProductId is null ? "Vlastní položka" : "Produkt")</div></div><button class="btn btn-ghost-danger" @onclick="() => DeleteAsync(item)" aria-label="Odstranit @item.Text">×</button></div></article> }</section> }
+
+    @if (snapshot.Suggestions.Count > 0) { <section class="mb-4" aria-labelledby="suggestions-title"><h2 id="suggestions-title" class="h3">Dochází doma</h2><div class="row g-2">@foreach (var suggestion in snapshot.Suggestions) { <div class="col-12 col-md-6"><article class="card h-100"><div class="card-body"><strong>@suggestion.ProductName</strong><div class="text-secondary mb-2">Doplnit @suggestion.RequestedQuantity.ToString("0.###") @InventoryRules.FormatUnit(suggestion.Unit) do minima</div><button class="btn btn-outline-primary w-100" @onclick="() => AddSuggestionAsync(suggestion)">Přidat na seznam</button></div></article></div> }</div></section> }
+
+    var completed = snapshot.Items.Where(item => item.IsCompleted).ToArray();
+    @if (completed.Length > 0) { <details><summary class="h3">Koupené (@completed.Length)</summary><div class="mt-2">@foreach (var item in completed) { <article class="card mb-2 opacity-75"><div class="card-body d-flex align-items-center gap-3"><button class="shopping-check btn btn-success" @onclick="() => CompleteAsync(item, false)" aria-label="Vrátit @item.Text na seznam">↶</button><div class="flex-fill text-decoration-line-through">@item.Text</div><button class="btn btn-ghost-danger" @onclick="() => DeleteAsync(item)" aria-label="Odstranit @item.Text">×</button></div></article> }</div></details> }
+}
+
+@code {
+    private readonly CancellationTokenSource disposal = new();
+    private ShoppingListSnapshot? snapshot;
+    private InventorySnapshot? inventory;
+    private readonly ShoppingForm form = new();
+    private bool loading = true, submitting;
+    private string? error;
+
+    private bool completeOnScan = true;
+    protected override async Task OnInitializedAsync() { State.InventoryRefreshRequested += InventoryChanged; completeOnScan = !string.Equals(await Preferences.GetValueAsync("pantry.shopping.complete-on-scan", disposal.Token), "false", StringComparison.OrdinalIgnoreCase); await LoadAsync(); }
+    private async Task LoadAsync()
+    {
+        if (State.ActiveMembership is null) { loading = false; return; }
+        loading = true; error = null;
+        try { var id = State.ActiveMembership.Household.Id; var inventoryTask = Inventory.GetInventoryAsync(id, cancellationToken: disposal.Token); var shoppingTask = ShoppingList.GetAsync(id, disposal.Token); await Task.WhenAll(inventoryTask, shoppingTask); inventory = await inventoryTask; snapshot = await shoppingTask; }
+        catch (Exception exception) when (exception is not OperationCanceledException) { snapshot = null; error = "Nákupní seznam se nepodařilo načíst."; }
+        finally { loading = false; }
+    }
+    private async Task AddAsync()
+    {
+        if (submitting || State.ActiveMembership is null) return; submitting = true; error = null;
+        try { var product = inventory?.Products.FirstOrDefault(item => item.Id == form.ProductId); await ShoppingList.AddAsync(new(State.ActiveMembership.Household.Id, form.UseProduct ? form.ProductId : null, form.UseProduct ? null : form.Text, form.Quantity, form.UseProduct ? product?.Unit ?? form.Unit : form.Unit), disposal.Token); form.Text = string.Empty; Toasts.Success("Položka byla přidána na nákupní seznam."); await LoadAsync(); }
+        catch (Exception exception) when (exception is not OperationCanceledException) { error = exception.Message; }
+        finally { submitting = false; }
+    }
+    private async Task AddSuggestionAsync(ShoppingSuggestion suggestion) { if (State.ActiveMembership is null) return; await ShoppingList.AddAsync(new(State.ActiveMembership.Household.Id, suggestion.ProductId, null, suggestion.RequestedQuantity == 0 ? 1 : suggestion.RequestedQuantity, suggestion.Unit), disposal.Token); await LoadAsync(); }
+    private async Task CompleteAsync(ShoppingListItem item, bool completed) { if (State.ActiveMembership is null) return; await ShoppingList.SetCompletedAsync(State.ActiveMembership.Household.Id, item.Id, completed, disposal.Token); await LoadAsync(); }
+    private async Task DeleteAsync(ShoppingListItem item) { if (State.ActiveMembership is null) return; await ShoppingList.DeleteAsync(State.ActiveMembership.Household.Id, item.Id, disposal.Token); await LoadAsync(); }
+    private void InventoryChanged(object? sender, Guid id) { _ = id; _ = InvokeAsync(LoadAsync); }
+    private async Task CompleteOnScanChangedAsync(ChangeEventArgs args) { completeOnScan = args.Value is true || string.Equals(args.Value?.ToString(), "true", StringComparison.OrdinalIgnoreCase); await Preferences.SetValueAsync("pantry.shopping.complete-on-scan", completeOnScan ? "true" : "false", disposal.Token); }
+    public void Dispose() { State.InventoryRefreshRequested -= InventoryChanged; disposal.Cancel(); disposal.Dispose(); }
+    private sealed class ShoppingForm { public bool UseProduct { get; set; } = true; public Guid? ProductId { get; set; } public string Text { get; set; } = string.Empty; public decimal Quantity { get; set; } = 1; public StockUnit Unit { get; set; } = StockUnit.Piece; }
+}

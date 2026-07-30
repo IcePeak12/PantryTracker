@@ -1,0 +1,23 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@if (updateAvailable)
+{
+    <aside class="pwa-update alert alert-info" role="status" aria-live="polite"><span>Je dostupná nová verze aplikace.</span><button class="btn btn-primary btn-sm" @onclick="ActivateAsync">Bezpečně aktualizovat</button><button class="btn btn-ghost-secondary btn-sm" @onclick="() => updateAvailable = false">Později</button></aside>
+}
+
+@code {
+    private IJSObjectReference? module, registration;
+    private DotNetObjectReference<PwaUpdateNotification>? reference;
+    private bool updateAvailable;
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/app.bundle.js");
+        reference = DotNetObjectReference.Create(this);
+        registration = await module.InvokeAsync<IJSObjectReference>("registerPwaUpdates", reference);
+    }
+    [JSInvokable] public Task UpdateAvailable() => InvokeAsync(() => { updateAvailable = true; StateHasChanged(); });
+    private async Task ActivateAsync() { if (registration is not null) await registration.InvokeVoidAsync("activate"); }
+    public async ValueTask DisposeAsync() { reference?.Dispose(); if (registration is not null) { try { await registration.InvokeVoidAsync("dispose"); await registration.DisposeAsync(); } catch (JSDisconnectedException) { } } if (module is not null) { try { await module.DisposeAsync(); } catch (JSDisconnectedException) { } } }
+}

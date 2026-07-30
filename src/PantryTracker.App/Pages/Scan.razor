@@ -1,4 +1,187 @@
 @page "/scan"
 @attribute [Authorize]
+@implements IAsyncDisposable
+@inject IBarcodeScanner Scanner
+@inject IBarcodeLookupService Lookup
+@inject IBarcodeCatalogService Catalog
+@inject IInventoryQueryService Inventory
+@inject IShoppingListService ShoppingList
+@inject AppState State
+@inject ToastService Toasts
+@inject ILocalPreferenceStore Preferences
+@inject NavigationManager Navigation
+
 <PageTitle>Skenovat – PantryTracker</PageTitle>
-<h1>Skenovat</h1><div class="card"><div class="card-body text-center py-5"><div class="display-4" aria-hidden="true">▣</div><p class="mt-3 mb-0">Skener čárových kódů bude doplněn v další etapě.</p></div></div>
+
+<main class="scanner-page" aria-labelledby="scanner-title">
+    <video id="barcode-camera-preview" class="scanner-video" autoplay muted playsinline aria-label="Náhled kamery pro čárové kódy"></video>
+    <div class="scanner-shade" aria-hidden="true"><div class="scanner-region"></div></div>
+    <header class="scanner-header">
+        <button class="btn btn-dark scanner-circle" @onclick="CloseAsync" aria-label="Zavřít skener">×</button>
+        <div class="text-center"><h1 id="scanner-title" class="h3 text-white mb-0">Naskenujte čárový kód</h1><small class="text-white">Umístěte kód do rámečku</small></div>
+        <button class="btn btn-dark scanner-circle" @onclick="ToggleTorchAsync" disabled="@(!scannerState.IsTorchAvailable)" aria-label="@(torchEnabled ? "Vypnout svítilnu" : "Zapnout svítilnu")">@(torchEnabled ? "◉" : "☼")</button>
+    </header>
+
+    <section class="scanner-status" aria-live="polite">
+        @if (loading) { <div class="spinner-border spinner-border-sm me-2" aria-hidden="true"></div><span>@status</span> }
+        else if (scannerError is not null) { <div class="alert alert-danger mb-0" role="alert"><strong>Kameru nelze použít.</strong><div>@scannerError</div><div class="small mt-1">Kamera funguje pouze přes HTTPS nebo na localhostu.</div><button class="btn btn-danger btn-sm mt-2" @onclick="StartAsync">Zkusit znovu</button></div> }
+        else { <span>@status</span> }
+    </section>
+
+    <footer class="scanner-controls">
+        @if (scannerState.Cameras.Count > 1)
+        {
+            <label class="visually-hidden" for="scanner-camera">Vybrat kameru</label>
+            <select id="scanner-camera" class="form-select" value="@scannerState.ActiveCameraId" @onchange="CameraChangedAsync">
+                @foreach (var camera in scannerState.Cameras) { <option value="@camera.DeviceId">@camera.Label</option> }
+            </select>
+        }
+        <button class="btn btn-light w-100" @onclick="() => manualVisible = !manualVisible">Zadat kód ručně</button>
+        <label class="form-check text-white"><input class="form-check-input" type="checkbox" checked="@continueScanning" @onchange="ContinueScanningChangedAsync" /><span class="form-check-label">Po uložení skenovat další položku</span></label>
+        @if (manualVisible)
+        {
+            <form class="scanner-manual" @onsubmit="ManualSubmitAsync" @onsubmit:preventDefault>
+                <label class="form-label text-white" for="manual-barcode">Čárový kód</label>
+                <div class="input-group"><input id="manual-barcode" class="form-control form-control-lg" inputmode="numeric" autocomplete="off" @bind="manualCode" aria-describedby="manual-help" /><button class="btn btn-primary" type="submit" disabled="@loading">Použít</button></div>
+                <div id="manual-help" class="small text-white mt-1">Počáteční nuly zůstanou zachované.</div>
+            </form>
+        }
+    </footer>
+</main>
+
+@if (unknownVisible && lastResult is not null)
+{
+    <div class="sheet-backdrop" @onclick="CancelUnknownAsync">
+        <section id="unknown-barcode-dialog" class="stock-sheet unknown-barcode-sheet" role="dialog" aria-modal="true" aria-labelledby="unknown-title" tabindex="-1" @onclick:stopPropagation>
+            <header class="d-flex justify-content-between"><div><h2 id="unknown-title" class="h2">Neznámý čárový kód</h2><div><code>@lastResult.NormalizedText</code> · @FormatLabel(lastResult.Format)</div></div><button class="btn-close" @onclick="CancelUnknownAsync" aria-label="Zavřít"></button></header>
+            @if (!lastResult.HasValidChecksum) { <div class="alert alert-warning mt-3" role="alert">Kontrolní součet kódu není platný. Kód můžete opravit ručně.</div> }
+            @if (flowError is not null) { <div class="alert alert-danger mt-3" role="alert">@flowError</div> }
+            @if (unknownMode == UnknownMode.Choice)
+            {
+                @if (!State.IsOnline) { <div class="alert alert-warning mt-3" role="alert">Neznámý barcode nelze offline přiřadit ani vytvořit. Připojte se k internetu nebo pokračujte ve skenování.</div><div class="d-grid mt-3"><button class="btn btn-primary" @onclick="CancelUnknownAsync">Pokračovat</button></div> }
+                else if (selectedLookup is not null) { <div class="d-grid mt-4"><button class="btn btn-primary btn-lg" @onclick="CancelUnknownAsync">Pokračovat ve skenování</button></div> }
+                else { <div class="d-grid gap-2 mt-4"><button class="btn btn-primary btn-lg" @onclick="BeginAttachAsync">Přiřadit k existujícímu produktu</button><button class="btn btn-outline-primary btn-lg" @onclick="BeginCreateAsync">Vytvořit nový produkt</button><button class="btn btn-outline-secondary" @onclick="RetryManual">Zadat kód znovu</button><button class="btn btn-ghost-secondary" @onclick="CancelUnknownAsync">Zrušit a pokračovat</button></div> }
+            }
+            else if (unknownMode == UnknownMode.Attach)
+            {
+                <EditForm Model="attachForm" OnValidSubmit="AttachAsync"><DataAnnotationsValidator />
+                    <div class="mt-3"><label class="form-label" for="product-search">Hledat produkt</label><input id="product-search" class="form-control" value="@productSearch" @oninput="SearchProductsAsync" /></div>
+                    <div class="mt-3"><label class="form-label" for="attach-product">Produkt</label><select id="attach-product" class="form-select" @bind="attachForm.ProductId"><option value="">Vyberte produkt</option>@foreach (var product in productChoices) { <option value="@product.Id">@product.Name (@InventoryRules.FormatUnit(product.Unit))@(!product.IsActive ? " – neaktivní" : null)</option> }</select></div>
+                    <div class="row g-2 mt-1"><div class="col-6"><label class="form-label" for="attach-quantity">Velikost balení</label><InputNumber id="attach-quantity" class="form-control" min="0.001" @bind-Value="attachForm.PackageQuantity" /></div><div class="col-6"><label class="form-label" for="attach-brand">Značka</label><InputText id="attach-brand" class="form-control" @bind-Value="attachForm.Brand" /></div></div>
+                    @if (SelectedChoice is not null) { <p class="alert alert-info mt-3">Tento kód bude přidávat nebo odebírat @attachForm.PackageQuantity.ToString("0.###") @InventoryRules.FormatUnit(SelectedChoice.Unit) produktu @SelectedChoice.Name.</p> }
+                    <div class="d-grid gap-2 mt-3"><button class="btn btn-primary btn-lg" type="submit" disabled="@submitting">Uložit a změnit zásobu</button><button class="btn btn-ghost-secondary" type="button" @onclick="() => unknownMode = UnknownMode.Choice">Zpět</button></div>
+                </EditForm>
+            }
+            else
+            {
+                <EditForm Model="createForm" OnValidSubmit="CreateAsync"><DataAnnotationsValidator />
+                    <div class="mt-3"><label class="form-label" for="new-name">Název produktu</label><InputText id="new-name" class="form-control" @bind-Value="createForm.Name" /></div>
+                    <div class="row g-2 mt-1"><div class="col-6"><label class="form-label" for="new-unit">Skladová jednotka</label><InputSelect id="new-unit" class="form-select" @bind-Value="createForm.Unit">@foreach (var unit in Enum.GetValues<StockUnit>()) { <option value="@unit">@InventoryRules.FormatUnit(unit)</option> }</InputSelect></div><div class="col-6"><label class="form-label" for="new-package">Velikost balení</label><InputNumber id="new-package" class="form-control" min="0.001" @bind-Value="createForm.PackageQuantity" /></div></div>
+                    <div class="mt-2"><label class="form-label" for="new-location">Výchozí místo</label><InputSelect id="new-location" class="form-select" @bind-Value="createForm.LocationId">@foreach (var location in inventorySnapshot?.Locations ?? []) { <option value="@location.Id">@location.Name</option> }</InputSelect></div>
+                    <div class="mt-2"><label class="form-label" for="new-minimum">Minimální zásoba (volitelně)</label><InputNumber id="new-minimum" class="form-control" min="0" @bind-Value="createForm.MinimumQuantity" /></div>
+                    <div class="d-grid gap-2 mt-3"><button class="btn btn-primary btn-lg" type="submit" disabled="@submitting">Vytvořit a změnit zásobu</button><button class="btn btn-ghost-secondary" type="button" @onclick="() => unknownMode = UnknownMode.Choice">Zpět</button></div>
+                </EditForm>
+            }
+        </section>
+    </div>
+}
+
+<DialogFocusManager ElementId="@(unknownVisible ? "unknown-barcode-dialog" : null)" OnClose="CancelUnknownAsync" />
+<StockAdjustmentSheet Visible="adjustmentVisible" VisibleChanged="AdjustmentVisibilityChangedAsync" Product="selectedLookup?.Product" Barcode="BarcodeReference" DefaultMode="AdjustmentMode.Add" DefaultLocationId="selectedLookup?.Product.DefaultLocationId" ClientOperationId="operationId" OnCompleted="AdjustmentCompletedAsync" OnAdded="ScanAddedAsync" />
+
+@code {
+    private readonly CancellationTokenSource disposal = new();
+    private BarcodeScannerState scannerState = new(false, false, false, []);
+    private BarcodeScanResult? lastResult;
+    private BarcodeLookupResult? selectedLookup;
+    private InventorySnapshot? inventorySnapshot;
+    private Guid operationId;
+    private bool started, loading = true, torchEnabled, manualVisible, unknownVisible, adjustmentVisible, submitting, disposed, continueScanning = true;
+    private string status = "Spouštím kameru…", manualCode = string.Empty, productSearch = string.Empty;
+    private string? scannerError, flowError;
+    private UnknownMode unknownMode;
+    private IReadOnlyList<BarcodeProductChoice> productChoices = [];
+    private readonly AttachForm attachForm = new();
+    private readonly CreateForm createForm = new();
+    private BarcodeProductChoice? SelectedChoice => productChoices.FirstOrDefault(item => item.Id == attachForm.ProductId);
+    private BarcodeReference? BarcodeReference => selectedLookup is null ? null : new(selectedLookup.BarcodeId, selectedLookup.Code, selectedLookup.PackageQuantity);
+
+    protected override async Task OnInitializedAsync() { Scanner.Detected += ScannerDetected; continueScanning = !string.Equals(await Preferences.GetValueAsync("pantry.scan.continue", disposal.Token), "false", StringComparison.OrdinalIgnoreCase); }
+    protected override async Task OnAfterRenderAsync(bool firstRender) { if (firstRender) await StartAsync(); }
+
+    private async Task StartAsync()
+    {
+        if (started) await Scanner.StopAsync(disposal.Token);
+        loading = true; scannerError = null; status = "Spouštím kameru…"; StateHasChanged();
+        try { scannerState = await Scanner.StartAsync("barcode-camera-preview", new BarcodeScannerOptions(), disposal.Token); started = true; status = "Připraveno ke skenování"; }
+        catch (BarcodeScannerException exception) { started = false; scannerError = exception.Message; status = "Kamera není dostupná"; }
+        catch (Exception exception) when (exception is not OperationCanceledException) { started = false; scannerError = "Skener se nepodařilo spustit."; }
+        finally { loading = false; StateHasChanged(); }
+    }
+
+    private void ScannerDetected(object? sender, BarcodeScanResult result) => _ = InvokeAsync(() => ProcessAsync(result));
+    private async Task ManualSubmitAsync() { var code = BarcodeRules.Normalize(manualCode); if (code.Length == 0) { scannerError = "Zadejte čárový kód."; return; } manualVisible = false; await ProcessAsync(BarcodeRules.CreateResult(manualCode, null, DateTimeOffset.UtcNow)); }
+
+    private async Task ProcessAsync(BarcodeScanResult result)
+    {
+        if (loading || unknownVisible || adjustmentVisible) return;
+        loading = true; flowError = null; lastResult = result; status = "Hledám produkt…"; await Scanner.PauseAsync(disposal.Token); StateHasChanged();
+        try
+        {
+            var household = State.ActiveMembership?.Household.Id ?? throw new InvalidOperationException("Není vybraná domácnost.");
+            selectedLookup = await Lookup.FindAsync(household, result.NormalizedText, true, disposal.Token);
+            if (selectedLookup is not null)
+            {
+                if (!selectedLookup.IsBarcodeActive) { flowError = "Tento čárový kód je neaktivní."; unknownVisible = true; unknownMode = UnknownMode.Choice; return; }
+                if (!selectedLookup.Product.IsActive) { flowError = "Produkt je neaktivní. Správce jej musí nejprve aktivovat."; unknownVisible = true; unknownMode = UnknownMode.Choice; return; }
+                operationId = Guid.NewGuid(); adjustmentVisible = true; status = $"Nalezeno: {selectedLookup.Product.Name}";
+            }
+            else { unknownVisible = true; unknownMode = UnknownMode.Choice; status = "Kód zatím není v katalogu"; }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException) { flowError = "Kód se nepodařilo vyhledat. Zkontrolujte připojení."; unknownVisible = true; unknownMode = UnknownMode.Choice; }
+        finally { loading = false; StateHasChanged(); }
+    }
+
+    private async Task BeginAttachAsync() { unknownMode = UnknownMode.Attach; await LoadChoicesAsync(string.Empty); }
+    private async Task BeginCreateAsync() { unknownMode = UnknownMode.Create; await EnsureInventoryAsync(); createForm.LocationId = inventorySnapshot?.Locations.FirstOrDefault()?.Id ?? Guid.Empty; }
+    private async Task SearchProductsAsync(ChangeEventArgs args) { productSearch = args.Value?.ToString() ?? string.Empty; await LoadChoicesAsync(productSearch); }
+    private async Task LoadChoicesAsync(string query) { if (State.ActiveMembership is not null) productChoices = await Catalog.SearchProductsAsync(State.ActiveMembership.Household.Id, query, disposal.Token); }
+    private async Task EnsureInventoryAsync() { if (inventorySnapshot is null && State.ActiveMembership is not null) inventorySnapshot = await Inventory.GetInventoryAsync(State.ActiveMembership.Household.Id, cancellationToken: disposal.Token); }
+
+    private async Task AttachAsync()
+    {
+        if (submitting || lastResult is null || State.ActiveMembership is null || attachForm.ProductId == Guid.Empty) { flowError = "Vyberte produkt."; return; }
+        submitting = true; flowError = null;
+        try { await Catalog.AttachAsync(new(State.ActiveMembership.Household.Id, attachForm.ProductId, lastResult.NormalizedText, lastResult.Format, attachForm.PackageQuantity, attachForm.Brand, null), disposal.Token); await ContinueAfterCatalogMutationAsync(); }
+        catch (Exception exception) when (exception is not OperationCanceledException) { await RecoverDuplicateAsync(); }
+        finally { submitting = false; }
+    }
+
+    private async Task CreateAsync()
+    {
+        if (submitting || lastResult is null || State.ActiveMembership is null) return;
+        submitting = true; flowError = null;
+        try { await Catalog.CreateProductWithBarcodeAsync(new(State.ActiveMembership.Household.Id, createForm.Name, null, createForm.Unit, createForm.PackageQuantity, createForm.LocationId, createForm.MinimumQuantity, lastResult.NormalizedText, lastResult.Format, null, null), disposal.Token); await ContinueAfterCatalogMutationAsync(); }
+        catch (Exception exception) when (exception is not OperationCanceledException) { await RecoverDuplicateAsync(); }
+        finally { submitting = false; }
+    }
+
+    private async Task RecoverDuplicateAsync() { if (State.ActiveMembership is null || lastResult is null) return; selectedLookup = await Lookup.FindAsync(State.ActiveMembership.Household.Id, lastResult.NormalizedText, false, disposal.Token); if (selectedLookup is not null) { Toasts.Success("Kód mezitím přidal jiný uživatel. Pokračujte změnou zásoby."); await OpenAdjustmentAsync(); } else flowError = "Kód se nepodařilo uložit."; }
+    private async Task ContinueAfterCatalogMutationAsync() { if (State.ActiveMembership is null || lastResult is null) return; Inventory.Invalidate(State.ActiveMembership.Household.Id); selectedLookup = await Lookup.FindAsync(State.ActiveMembership.Household.Id, lastResult.NormalizedText, false, disposal.Token); if (selectedLookup is null) { flowError = "Uložený kód se nepodařilo znovu načíst."; return; } await OpenAdjustmentAsync(); }
+    private Task OpenAdjustmentAsync() { unknownVisible = false; operationId = Guid.NewGuid(); adjustmentVisible = true; return Task.CompletedTask; }
+    private void RetryManual() { unknownVisible = false; manualCode = lastResult?.NormalizedText ?? string.Empty; manualVisible = true; }
+    private async Task CancelUnknownAsync() { unknownVisible = false; lastResult = null; status = "Připraveno ke skenování"; await Scanner.ResumeAsync(disposal.Token); }
+    private async Task AdjustmentVisibilityChangedAsync(bool visible) { adjustmentVisible = visible; if (!visible) { selectedLookup = null; lastResult = null; if (!continueScanning) { await Scanner.StopAsync(disposal.Token); Navigation.NavigateTo("/"); return; } status = "Připraveno ke skenování"; await Scanner.ResumeAsync(disposal.Token); } }
+    private async Task AdjustmentCompletedAsync(InventoryChangeResult result) { if (selectedLookup is not null) Toasts.Success($"{selectedLookup.Product.Name}: nové množství {result.NewQuantity:0.###} {InventoryRules.FormatUnit(selectedLookup.Product.Unit)}."); }
+    private async Task ScanAddedAsync(InventoryChangeResult result) { if (result.IsQueued || selectedLookup is null || State.ActiveMembership is null) return; var setting = await Preferences.GetValueAsync("pantry.shopping.complete-on-scan", disposal.Token); if (!string.Equals(setting, "false", StringComparison.OrdinalIgnoreCase)) await ShoppingList.CompleteForProductAsync(State.ActiveMembership.Household.Id, selectedLookup.Product.Id, disposal.Token); }
+    private async Task ToggleTorchAsync() { torchEnabled = !torchEnabled; try { await Scanner.SetTorchAsync(torchEnabled, disposal.Token); } catch { torchEnabled = false; scannerError = "Svítilnu se nepodařilo přepnout."; } }
+    private async Task CameraChangedAsync(ChangeEventArgs args) { var id = args.Value?.ToString(); if (!string.IsNullOrWhiteSpace(id)) scannerState = await Scanner.SwitchCameraAsync(id, disposal.Token); }
+    private async Task ContinueScanningChangedAsync(ChangeEventArgs args) { continueScanning = args.Value is true || string.Equals(args.Value?.ToString(), "true", StringComparison.OrdinalIgnoreCase); await Preferences.SetValueAsync("pantry.scan.continue", continueScanning ? "true" : "false", disposal.Token); }
+    private async Task CloseAsync() { await Scanner.StopAsync(disposal.Token); Navigation.NavigateTo("/"); }
+    private static string FormatLabel(BarcodeFormat format) => BarcodeRules.ToDatabaseValue(format);
+
+    public async ValueTask DisposeAsync() { if (disposed) return; disposed = true; Scanner.Detected -= ScannerDetected; disposal.Cancel(); try { await Scanner.StopAsync(); } catch (JSDisconnectedException) { } await Scanner.DisposeAsync(); disposal.Dispose(); }
+    private enum UnknownMode { Choice, Attach, Create }
+    private sealed class AttachForm { public Guid ProductId { get; set; } public decimal PackageQuantity { get; set; } = 1; public string? Brand { get; set; } }
+    private sealed class CreateForm { public string Name { get; set; } = string.Empty; public StockUnit Unit { get; set; } = StockUnit.Piece; public decimal PackageQuantity { get; set; } = 1; public Guid LocationId { get; set; } public decimal? MinimumQuantity { get; set; } }
+}

@@ -1,5 +1,8 @@
 import '@tabler/core/dist/js/tabler.min.js';
-import { BrowserMultiFormatReader } from '@zxing/browser';
+export { createBarcodeScanner, mapBarcodeFormat, normalizeBarcode, signalScanFeedback } from './barcode-scanner.js';
+export { processThumbnail } from './thumbnail-processor.js';
+export { offlineGetSnapshot, offlineSaveSnapshot, offlineGetOperations, offlineSaveOperation, offlineDeleteOperation } from './offline-store.js';
+export { registerPwaUpdates } from './pwa.js';
 
 const openSheets = new Map();
 
@@ -17,7 +20,7 @@ export function registerConnectivity(dotnet) {
 }
 
 export function openSheet(id, dotnet) {
-  const root = document.getElementById(id);
+  const root = id.startsWith('selector:') ? document.querySelector(id.slice(9)) : document.getElementById(id);
   if (!root) return;
   const previous = document.activeElement;
   const focusables = () => [...root.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])')];
@@ -38,11 +41,9 @@ export function openSheet(id, dotnet) {
 
 export function closeSheet(id) {
   const state = openSheets.get(id);
-  const root = document.getElementById(id);
+  const root = id.startsWith('selector:') ? document.querySelector(id.slice(9)) : document.getElementById(id);
   if (state && root) root.removeEventListener('keydown', state.onKey);
   document.body.classList.remove('sheet-open');
   state?.previous?.focus();
   openSheets.delete(id);
 }
-
-export function createBarcodeReader() { return new BrowserMultiFormatReader(); }

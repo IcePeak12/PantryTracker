@@ -12,6 +12,8 @@
 
 @code {
     private readonly List<ToastMessage> messages = [];
+    private readonly CancellationTokenSource disposal = new();
+    private bool disposed;
     protected override void OnInitialized() => Toasts.Raised += HandleToast;
     private void HandleToast(object? sender, ToastMessage message)
     {
@@ -21,9 +23,17 @@
     }
     private async Task RemoveLaterAsync(ToastMessage message)
     {
-        await Task.Delay(4000);
+        try { await Task.Delay(4000, disposal.Token); }
+        catch (OperationCanceledException) when (disposal.IsCancellationRequested) { return; }
+        if (disposed) return;
         messages.Remove(message);
         await InvokeAsync(StateHasChanged);
     }
-    public void Dispose() => Toasts.Raised -= HandleToast;
+    public void Dispose()
+    {
+        disposed = true;
+        Toasts.Raised -= HandleToast;
+        disposal.Cancel();
+        disposal.Dispose();
+    }
 }

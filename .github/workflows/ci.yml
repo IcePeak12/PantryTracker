@@ -1,0 +1,42 @@
+name: Pull request checks
+
+on:
+  pull_request:
+  push:
+    branches-ignore: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.201
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: src/PantryTracker.App/package-lock.json
+      - run: npm ci --prefix src/PantryTracker.App
+      - run: npm run build --prefix src/PantryTracker.App
+      - run: npm test --prefix src/PantryTracker.App
+      - run: dotnet restore --locked-mode
+      - run: dotnet format PantryTracker.slnx --verify-no-changes --no-restore
+      - run: dotnet build PantryTracker.slnx -c Release --no-restore
+      - run: dotnet test PantryTracker.slnx -c Release --no-build --no-restore --logger trx --results-directory TestResults
+      - run: npm exec --prefix src/PantryTracker.App -- playwright install --with-deps chromium
+      - run: npm run test:browser --prefix src/PantryTracker.App
+      - name: Upload test artifacts on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-artifacts
+          path: |
+            TestResults
+            src/PantryTracker.App/artifacts/playwright-results
+            src/PantryTracker.App/artifacts/playwright-report
+          if-no-files-found: ignore

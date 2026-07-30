@@ -1,0 +1,20 @@
+# UX a přístupnost – cílený audit
+
+Audit zachovává mobile-first návrh a nemění informační architekturu.
+
+| Nalezený problém | Dopad | Oprava | Ověření |
+|---|---|---|---|
+| Dialogy neměly společný focus trap, Escape a návrat focusu | Klávesnice a čtečka mohly opustit modal | `DialogFocusManager` a sdílené `openSheet`/`closeSheet`; blokování scrollu | bUnit, Playwright a ruční Tab/Shift+Tab/Escape |
+| Focus nebyl vždy zřetelný a animace nerespektovaly preference | Horší ovladatelnost a vestibulární zátěž | globální `:focus-visible`, `prefers-reduced-motion` | kontrola CSS a mobilní smoke |
+| Opakované seznamy neměly stabilní klíče | Zbytečné DOM změny a ztráta focusu | `@key` u produktů a nákupních položek | build a komponentové testy |
+| Toast mohl po dispose aktualizovat komponentu | Výjimka při rychlé navigaci | zrušitelný timer a dispose guard | build, browser navigace |
+| Auth restore byl reentrantní | první načtení končilo stack overflow | guard před synchronní `SessionChanged` událostí | regresní xUnit + Playwright |
+| Synchronizační koordinátor mohl doběhnout po dispose | error boundary při redirectu | lifetime token, dispose guard, bezpečný semaphore lifecycle | Playwright chráněné route |
+| Offline stav nebyl řešitelný | uživatel neviděl čekající/failed změny | badge, `/offline`, retry, potvrzené discard, čas snapshotu | offline xUnit + ruční scénář |
+| PWA update neměl uživatelský tok | stará verze mohla zůstat aktivní | banner, waiting worker, `SKIP_WAITING`, `clients.claim()` | Node PWA test |
+| Supabase API hrozilo zařazením do cache | možnost zastaralé auth/datové odpovědi | external a Auth/REST/Storage/Realtime jsou network-only | Node service-worker test |
+| Duplicitní Bootstrap obsah ve `wwwroot/lib` se publikoval vedle Tabler bundle | větší PWA artifact | vyloučení `wwwroot/lib/**` z publish content | Release publish a kontrola artifactu |
+| Dlouhé názvy a chybějící obrázky | rozpad karty na malém telefonu | text truncation, stabilní thumbnail box, lazy image a fallback | bUnit + mobilní ruční kontrola |
+
+Formátování používá `cs-CZ`, lokální zobrazení času, `0.###` bez zbytečných nul a jednotky `ks`, `kg`, `g`, `l`, `ml`. Databázové timestampy zůstávají UTC. Bundle po minifikaci má přibližně 526 kB CSS a 564 kB JS; AOT nebylo zapnuto bez měření.
+

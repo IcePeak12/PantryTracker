@@ -1,0 +1,25 @@
+@page "/offline"
+@attribute [Authorize]
+@inject IOfflineSyncService Offline
+@inject AppState State
+
+<PageTitle>Offline změny – PantryTracker</PageTitle>
+<header class="d-flex justify-content-between align-items-start gap-2 mb-3"><div><h1>Offline změny</h1><p class="text-secondary">Změny se odesílají postupně se stejným ID operace.</p></div><button class="btn btn-primary" @onclick="SynchronizeAsync" disabled="@(!State.IsOnline || Offline.State.IsSynchronizing)">Synchronizovat</button></header>
+@if (!State.IsOnline) { <div class="alert alert-warning" role="status">Jste offline. Operace zůstanou bezpečně uložené v tomto zařízení.</div> }
+@if (loading) { <div class="spinner-border" aria-label="Načítám offline operace"></div> }
+else if (operations.Count == 0) { <div class="empty"><p class="empty-title">Žádné čekající offline změny.</p></div> }
+else
+{
+    <section aria-label="Čekající a neúspěšné změny">@foreach (var operation in operations) { <article class="card mb-2" @key="operation.ClientOperationId"><div class="card-body"><div class="d-flex justify-content-between gap-2"><strong>@(operation.Delta > 0 ? "Přidání" : "Odebrání") @Math.Abs(operation.Delta).ToString("0.###")</strong><span class="badge @(operation.Status == OfflineOperationStatus.Failed ? "bg-red-lt" : "bg-blue-lt")">@(operation.Status == OfflineOperationStatus.Failed ? "Vyžaduje řešení" : "Čeká")</span></div><div class="small text-secondary">Vytvořeno @operation.CreatedAt.ToLocalTime().ToString("g") · ID @operation.ClientOperationId</div>@if (operation.Error is not null) { <div class="alert alert-danger mt-2 mb-0">@operation.Error</div> }<div class="d-flex gap-2 mt-2">@if (operation.Status == OfflineOperationStatus.Failed) { <button class="btn btn-outline-primary" @onclick="() => RetryAsync(operation)">Zkusit znovu</button> }@if (confirmDiscard == operation.ClientOperationId) { <button class="btn btn-danger" @onclick="() => DiscardAsync(operation)">Potvrdit zahození</button><button class="btn btn-ghost-secondary" @onclick="() => confirmDiscard = null">Ponechat</button> } else { <button class="btn btn-outline-danger" @onclick="() => confirmDiscard = operation.ClientOperationId">Zahodit</button> }</div></div></article> }</section>
+}
+
+@code {
+    private IReadOnlyList<OfflineInventoryOperation> operations = [];
+    private Guid? confirmDiscard;
+    private bool loading = true;
+    protected override Task OnInitializedAsync() => LoadAsync();
+    private async Task LoadAsync() { loading = true; operations = await Offline.GetOperationsAsync(); loading = false; }
+    private async Task SynchronizeAsync() { await Offline.SynchronizeAsync(); await LoadAsync(); }
+    private async Task RetryAsync(OfflineInventoryOperation operation) { await Offline.RetryAsync(operation.ClientOperationId); await LoadAsync(); }
+    private async Task DiscardAsync(OfflineInventoryOperation operation) { await Offline.DiscardAsync(operation.ClientOperationId); confirmDiscard = null; await LoadAsync(); }
+}

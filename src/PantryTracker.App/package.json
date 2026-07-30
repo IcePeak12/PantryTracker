@@ -1,13 +1,15 @@
 {
   "name": "pantry-tracker-app",
   "version": "0.1.0",
+  "type": "module",
   "private": true,
   "scripts": {
     "build": "npm run build:css && npm run build:js",
     "build:css": "esbuild assets/styles/index.css --bundle --minify --outfile=wwwroot/assets/app.css",
     "build:js": "esbuild assets/js/app.js --bundle --minify --format=esm --outfile=wwwroot/js/app.bundle.js",
     "watch": "node build/watch.mjs",
-    "test": "node --test build/*.test.mjs"
+    "test": "node --test build/*.test.mjs",
+    "test:browser": "playwright test"
   },
   "dependencies": {
     "@tabler/core": "1.4.0",
@@ -15,6 +17,7 @@
     "@zxing/browser": "0.2.1"
   },
   "devDependencies": {
+    "@playwright/test": "1.62.0",
     "esbuild": "0.28.1"
   }
 }

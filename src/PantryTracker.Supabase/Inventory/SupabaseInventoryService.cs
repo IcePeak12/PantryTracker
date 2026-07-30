@@ -81,8 +81,12 @@ public sealed class SupabaseInventoryService(ISupabaseRestClient restClient) : I
 
     private static StockUnit ParseUnit(string value) => value switch
     {
-        "piece" => StockUnit.Piece, "kg" => StockUnit.Kg, "g" => StockUnit.G,
-        "l" => StockUnit.L, "ml" => StockUnit.Ml, _ => StockUnit.Piece
+        "piece" => StockUnit.Piece,
+        "kg" => StockUnit.Kg,
+        "g" => StockUnit.G,
+        "l" => StockUnit.L,
+        "ml" => StockUnit.Ml,
+        _ => StockUnit.Piece
     };
 
     private sealed record OverviewRow(

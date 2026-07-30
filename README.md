@@ -1,6 +1,6 @@
 # PantryTracker
 
-Produkčně orientovaný základ mobile-first PWA pro evidenci domácích zásob. Aplikace používá standalone Blazor WebAssembly na .NET 10, Tabler, Supabase a statický hosting GitHub Pages. UI je v češtině.
+Produkčně orientovaný základ mobile-first PWA pro evidenci domácích zásob. Aplikace používá standalone Blazor WebAssembly na .NET 10, Tabler, Supabase a statický hosting GitHub Pages. Podporuje barcode scanner, centralizovaný household realtime a omezený offline snapshot s idempotentní frontou skladových změn. UI je v češtině.
 
 ## Požadavky
 
@@ -41,6 +41,7 @@ dotnet build --no-restore
 # JS, Core a komponentové testy
 npm test --prefix src/PantryTracker.App
 dotnet test --no-build
+npm run test:browser --prefix src/PantryTracker.App
 
 # lokální spuštění standalone WASM
 dotnet run --project src/PantryTracker.App

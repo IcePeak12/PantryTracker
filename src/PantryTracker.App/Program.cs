@@ -5,13 +5,23 @@ using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using PantryTracker.App;
 using PantryTracker.App.Services;
 using PantryTracker.Core.Authentication;
+using PantryTracker.Core.Barcodes;
+using PantryTracker.Core.Catalog;
 using PantryTracker.Core.Households;
 using PantryTracker.Core.Inventory;
+using PantryTracker.Core.Shopping;
+using PantryTracker.Core.Synchronization;
+using PantryTracker.Core.Thumbnails;
 using PantryTracker.Supabase.Authentication;
+using PantryTracker.Supabase.Barcodes;
+using PantryTracker.Supabase.Catalog;
 using PantryTracker.Supabase.Configuration;
 using PantryTracker.Supabase.Database;
 using PantryTracker.Supabase.Households;
 using PantryTracker.Supabase.Inventory;
+using PantryTracker.Supabase.Shopping;
+using PantryTracker.Supabase.Synchronization;
+using PantryTracker.Supabase.Thumbnails;
 
 var culture = CultureInfo.GetCultureInfo("cs-CZ");
 CultureInfo.DefaultThreadCurrentCulture = culture;
@@ -47,8 +57,33 @@ builder.Services.AddScoped<ISupabaseRestClient, SupabaseRestClient>();
 builder.Services.AddScoped<IHouseholdService, SupabaseHouseholdService>();
 builder.Services.AddScoped<HouseholdSelectionService>();
 builder.Services.AddScoped<SupabaseInventoryService>();
-builder.Services.AddScoped<IInventoryQueryService>(provider => provider.GetRequiredService<SupabaseInventoryService>());
-builder.Services.AddScoped<IInventoryCommandService>(provider => provider.GetRequiredService<SupabaseInventoryService>());
+builder.Services.AddTransient<IBarcodeScanner, JavaScriptBarcodeScanner>();
+builder.Services.AddScoped<SupabaseBarcodeService>();
+builder.Services.AddScoped<SupabaseCatalogAdministrationService>();
+builder.Services.AddScoped<SupabaseShoppingListService>();
+builder.Services.AddTransient<IThumbnailProcessor, JavaScriptThumbnailProcessor>();
+builder.Services.AddScoped<SupabaseProductThumbnailService>();
+builder.Services.AddScoped<IOfflineDataStore, IndexedDbOfflineDataStore>();
+builder.Services.AddScoped<IHouseholdRealtimeTransport, SupabaseHouseholdRealtimeTransport>();
+builder.Services.AddScoped<IHouseholdRealtimeService, HouseholdRealtimeService>();
+builder.Services.AddScoped<OfflineSyncService>(provider => new OfflineSyncService(
+    provider.GetRequiredService<IOfflineDataStore>(), provider.GetRequiredService<SupabaseInventoryService>(),
+    provider.GetRequiredService<SupabaseInventoryService>(), provider.GetRequiredService<IAuthenticationService>(),
+    provider.GetRequiredService<AppState>(), provider.GetRequiredService<ToastService>()));
+builder.Services.AddScoped<IOfflineSyncService>(provider => provider.GetRequiredService<OfflineSyncService>());
+builder.Services.AddScoped<IInventoryQueryService>(provider => new ResilientInventoryQueryService(
+    provider.GetRequiredService<SupabaseInventoryService>(), provider.GetRequiredService<IOfflineDataStore>(),
+    provider.GetRequiredService<IOfflineSyncService>(), provider.GetRequiredService<AppState>()));
+builder.Services.AddScoped<IInventoryCommandService>(provider => new ResilientInventoryCommandService(
+    provider.GetRequiredService<SupabaseInventoryService>(), provider.GetRequiredService<IOfflineSyncService>(),
+    provider.GetRequiredService<IHouseholdRealtimeService>(), provider.GetRequiredService<AppState>()));
+builder.Services.AddScoped<IShoppingListService>(provider => new ResilientShoppingListService(
+    provider.GetRequiredService<SupabaseShoppingListService>(), provider.GetRequiredService<IOfflineDataStore>(), provider.GetRequiredService<AppState>()));
+builder.Services.AddScoped<IBarcodeLookupService>(provider => new ResilientBarcodeLookupService(
+    provider.GetRequiredService<SupabaseBarcodeService>(), provider.GetRequiredService<IOfflineDataStore>(), provider.GetRequiredService<AppState>()));
+builder.Services.AddScoped<IBarcodeCatalogService>(provider => new OnlineOnlyBarcodeCatalogService(provider.GetRequiredService<SupabaseBarcodeService>(), provider.GetRequiredService<AppState>()));
+builder.Services.AddScoped<ICatalogAdministrationService>(provider => new OnlineOnlyCatalogAdministrationService(provider.GetRequiredService<SupabaseCatalogAdministrationService>(), provider.GetRequiredService<AppState>()));
+builder.Services.AddScoped<IProductThumbnailService>(provider => new OnlineOnlyProductThumbnailService(provider.GetRequiredService<SupabaseProductThumbnailService>(), provider.GetRequiredService<AppState>()));
 builder.Services.AddScoped<AppState>();
 builder.Services.AddScoped<HouseholdBootstrapper>();
 builder.Services.AddScoped<ToastService>();

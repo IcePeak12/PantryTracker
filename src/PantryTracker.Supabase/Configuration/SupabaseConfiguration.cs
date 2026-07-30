@@ -1,6 +1,6 @@
-using PantryTracker.Core.Common;
 using System.Text;
 using System.Text.Json;
+using PantryTracker.Core.Common;
 
 namespace PantryTracker.Supabase.Configuration;
 

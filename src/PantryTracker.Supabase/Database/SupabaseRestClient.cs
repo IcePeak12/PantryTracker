@@ -75,15 +75,27 @@ public sealed class SupabaseRestClient(
         throw new NetworkUnavailableException("Supabase není dostupný.");
     }
 
-    private static PantryTrackerException MapDatabaseError(HttpStatusCode statusCode, string payload)
+    public static PantryTrackerException MapDatabaseError(HttpStatusCode statusCode, string payload)
     {
         if (payload.Contains("insufficient_stock", StringComparison.OrdinalIgnoreCase) || payload.Contains("pod nulou", StringComparison.OrdinalIgnoreCase))
         {
             return new InsufficientStockException("Nelze odebrat více, než je aktuálně skladem.");
         }
-        if (statusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+        if (statusCode == HttpStatusCode.Unauthorized)
         {
-            return new PantryTrackerException("K této operaci nemáte oprávnění.");
+            return new PantryTrackerException("Přihlášení vypršelo. Přihlaste se prosím znovu.");
+        }
+        if (statusCode == HttpStatusCode.Forbidden)
+        {
+            return new PantryTrackerException("K této operaci nemáte v domácnosti oprávnění.");
+        }
+        if (statusCode == HttpStatusCode.Conflict || payload.Contains("duplicate", StringComparison.OrdinalIgnoreCase) || payload.Contains("23505", StringComparison.OrdinalIgnoreCase))
+        {
+            return new PantryTrackerException("Stejná položka už existuje. Obnovte data a zkuste to znovu.");
+        }
+        if (statusCode is HttpStatusCode.RequestTimeout or HttpStatusCode.BadGateway or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout)
+        {
+            return new NetworkUnavailableException("Server je dočasně nedostupný. Zkuste operaci znovu.");
         }
         return new PantryTrackerException("Databázovou operaci se nepodařilo dokončit.");
     }

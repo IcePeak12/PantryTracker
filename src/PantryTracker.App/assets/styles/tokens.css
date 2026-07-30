@@ -10,3 +10,17 @@ body { background: var(--tblr-bg-surface-secondary); }
 .place-items-center { place-items: center; }
 .skip-link { position: fixed; left: .5rem; top: -5rem; z-index: 1100; }
 .skip-link:focus { top: .5rem; }
+
+:focus-visible {
+  outline: 3px solid var(--tblr-primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
