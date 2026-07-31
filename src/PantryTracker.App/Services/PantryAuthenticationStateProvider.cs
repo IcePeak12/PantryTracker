@@ -8,8 +8,9 @@ public sealed class PantryAuthenticationStateProvider : AuthenticationStateProvi
 {
     private static readonly ClaimsPrincipal Anonymous = new(new ClaimsIdentity());
     private readonly IAuthenticationService authentication;
-    private Task<AuthenticationResult>? restoration;
-    private bool restorationStarted;
+    private readonly TaskCompletionSource<AuthenticationResult> restoration =
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private int restorationStarted;
 
     public PantryAuthenticationStateProvider(IAuthenticationService authentication)
     {
@@ -19,21 +20,31 @@ public sealed class PantryAuthenticationStateProvider : AuthenticationStateProvi
 
     public override async Task<AuthenticationState> GetAuthenticationStateAsync()
     {
-        if (!restorationStarted)
+        if (Interlocked.CompareExchange(ref restorationStarted, 1, 0) == 0)
         {
-            restorationStarted = true;
-            restoration = RestoreAfterInitialRenderAsync();
+            _ = RestoreAfterInitialRenderAsync();
         }
-        if (restoration is not null) await restoration;
+        await restoration.Task;
         return new AuthenticationState(CreatePrincipal(authentication.CurrentUser));
     }
 
-    private async Task<AuthenticationResult> RestoreAfterInitialRenderAsync()
+    private async Task RestoreAfterInitialRenderAsync()
     {
-        // Publish the restoration task before Supabase can synchronously raise SessionChanged.
-        // Otherwise AuthorizeRouteView can briefly observe an anonymous user and redirect on refresh.
-        await Task.Yield();
-        return await authentication.RestoreSessionAsync();
+        try
+        {
+            // The completion source already exists when Supabase can synchronously raise
+            // SessionChanged, so every observer waits for the same restoration attempt.
+            await Task.Yield();
+            restoration.TrySetResult(await authentication.RestoreSessionAsync());
+        }
+        catch (OperationCanceledException exception)
+        {
+            restoration.TrySetCanceled(exception.CancellationToken);
+        }
+        catch (Exception exception)
+        {
+            restoration.TrySetException(exception);
+        }
     }
 
     private void HandleSessionChanged(object? sender, EventArgs eventArgs) =>
