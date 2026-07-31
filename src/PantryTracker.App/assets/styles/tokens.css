@@ -6,6 +6,7 @@
 }
 
 html, body { min-height: 100%; }
+html { color-scheme: light dark; }
 body { background: var(--tblr-bg-surface-secondary); }
 .touch-target { min-width: 44px; min-height: 44px; }
 .place-items-center { place-items: center; }

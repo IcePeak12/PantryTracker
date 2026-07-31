@@ -5,6 +5,10 @@ export { offlineGetSnapshot, offlineSaveSnapshot, offlineGetOperations, offlineS
 export { registerPwaUpdates } from './pwa.js';
 
 const openSheets = new Map();
+const colorScheme = window.matchMedia('(prefers-color-scheme: dark)');
+const applySystemTheme = () => { document.documentElement.dataset.bsTheme = colorScheme.matches ? 'dark' : 'light'; };
+colorScheme.addEventListener('change', applySystemTheme);
+applySystemTheme();
 
 export function storageGet(key) { return localStorage.getItem(key); }
 export function storageSet(key, value) { localStorage.setItem(key, value); }

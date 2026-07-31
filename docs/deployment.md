@@ -73,7 +73,8 @@ Na výsledné HTTPS URL ověřte:
 5. update zobrazí banner a po potvrzení načte novou verzi;
 6. Auth callbacky se vracejí na správnou route;
 7. REST/Auth/Storage/Realtime odpovědi nejsou v Cache Storage;
-8. cizí household a přímý REST zápis odmítne RLS/RPC.
+8. Tabler Food ikony se načítají z `assets/tabler-food/` bez duplicitního segmentu `assets` v URL;
+9. cizí household a přímý REST zápis odmítne RLS/RPC.
 
 ## 9. Rollback
 

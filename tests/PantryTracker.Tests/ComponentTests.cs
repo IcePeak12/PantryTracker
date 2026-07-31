@@ -43,6 +43,7 @@ public sealed class ComponentTests
         using var context = new BunitContext();
         var cut = context.Render<BottomNavigation>();
         Assert.Equal(4, cut.FindAll(".bottom-nav__link").Count);
+        Assert.Equal(4, cut.FindAll(".bottom-nav__link svg.nav-icon").Count);
         Assert.Contains("Skenovat", cut.Markup, StringComparison.Ordinal);
     }
 
@@ -86,6 +87,7 @@ public sealed class ComponentTests
         Assert.Contains("product-thumb--category", cut.Markup, StringComparison.Ordinal);
         Assert.Contains("bg-green-lt", cut.Markup, StringComparison.Ordinal);
         Assert.Contains("tabler-food/bowl.svg", cut.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("assets/tabler-food", cut.Markup, StringComparison.Ordinal);
     }
 
     [Fact]

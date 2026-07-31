@@ -34,13 +34,15 @@ else if (snapshot is null)
 }
 else
 {
-    <section aria-label="Filtry skladových míst" class="filter-strip mb-3">
-        <button class="btn @(selectedLocation is null ? "btn-primary" : "btn-outline-secondary")" @onclick="() => SelectLocationAsync(null)">Vše</button>
+    <section class="tab-card" aria-label="Zásoby podle skladových míst">
+    <nav class="tab-card__tabs" aria-label="Filtry skladových míst">
+        <button class="tab-card__tab @(selectedLocation is null ? "is-active" : null)" @onclick="() => SelectLocationAsync(null)" aria-pressed="@(selectedLocation is null)">Vše</button>
         @foreach (var location in snapshot.Locations)
         {
-            <button class="btn @(selectedLocation == location.Id ? "btn-primary" : "btn-outline-secondary")" @onclick="() => SelectLocationAsync(location.Id)">@location.Name</button>
+            <button class="tab-card__tab @(selectedLocation == location.Id ? "is-active" : null)" @onclick="() => SelectLocationAsync(location.Id)" aria-pressed="@(selectedLocation == location.Id)">@location.Name</button>
         }
-    </section>
+    </nav>
+    <div class="tab-card__body">
 
     <div class="row g-2 mb-3">
         <div class="col-12 col-md"><label class="visually-hidden" for="inventory-search">Hledat produkt</label><input id="inventory-search" class="form-control form-control-lg" type="search" placeholder="Hledat produkt…" value="@search" @oninput="SearchChangedAsync" /></div>
@@ -74,6 +76,8 @@ else
             }
         </section>
     }
+    </div>
+    </section>
 }
 
 <StockAdjustmentSheet Visible="sheetVisible" VisibleChanged="value => sheetVisible = value" Product="selectedProduct" DefaultMode="adjustmentMode" DefaultLocationId="selectedLocation" OnCompleted="HandleAdjustmentCompletedAsync" />

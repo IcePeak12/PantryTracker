@@ -30,7 +30,7 @@ else
     private string CategoryFallbackClass => string.IsNullOrWhiteSpace(CategoryColor)
         ? "product-thumb product-thumb--category text-secondary"
         : $"product-thumb product-thumb--category bg-{CategoryColor}-lt text-{CategoryColor}";
-    private string CategoryIconStyle => $"--food-icon: url('assets/tabler-food/{CategoryIcon}.svg')";
+    private string CategoryIconStyle => $"--food-icon: url('tabler-food/{CategoryIcon}.svg')";
 
     protected override async Task OnParametersSetAsync()
     {
