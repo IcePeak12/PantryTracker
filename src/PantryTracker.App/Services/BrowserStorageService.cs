@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.JSInterop;
 using PantryTracker.Core.Authentication;
 using PantryTracker.Core.Households;
@@ -18,12 +19,24 @@ public sealed class BrowserStorageService(IJSRuntime jsRuntime) : ITokenSessionS
     {
         var value = await (await GetModuleAsync()).InvokeAsync<string?>("storageGet", cancellationToken, "pantry.auth.session");
         if (string.IsNullOrWhiteSpace(value)) return null;
-        var parts = value.Split('|', 2);
-        return parts.Length == 2 ? new PersistedSession(parts[0], parts[1]) : null;
+        if (!value.StartsWith('{'))
+        {
+            var parts = value.Split('|', 2);
+            return parts.Length == 2 ? new PersistedSession(parts[0], parts[1]) : null;
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<PersistedSession>(value);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     public async ValueTask SaveAsync(PersistedSession session, CancellationToken cancellationToken = default) =>
-        await (await GetModuleAsync()).InvokeVoidAsync("storageSet", cancellationToken, "pantry.auth.session", $"{session.AccessToken}|{session.RefreshToken}");
+        await (await GetModuleAsync()).InvokeVoidAsync("storageSet", cancellationToken, "pantry.auth.session", JsonSerializer.Serialize(session));
 
     async ValueTask ITokenSessionStore.ClearAsync(CancellationToken cancellationToken) =>
         await (await GetModuleAsync()).InvokeVoidAsync("storageRemove", cancellationToken, "pantry.auth.session");

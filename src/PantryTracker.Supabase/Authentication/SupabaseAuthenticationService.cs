@@ -78,7 +78,7 @@ public sealed class SupabaseAuthenticationService(
             }
 
             var session = await client.Auth.SetSession(persisted.AccessToken, persisted.RefreshToken, true).WaitAsync(cancellationToken);
-            return await AcceptSessionAsync(session, "Uložené přihlášení již není platné.", cancellationToken);
+            return await AcceptSessionAsync(session, "Uložené přihlášení již není platné.", cancellationToken, persisted.Email);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -159,7 +159,7 @@ public sealed class SupabaseAuthenticationService(
         }
     }
 
-    private async Task<AuthenticationResult> AcceptSessionAsync(Session? session, string emptyMessage, CancellationToken cancellationToken)
+    private async Task<AuthenticationResult> AcceptSessionAsync(Session? session, string emptyMessage, CancellationToken cancellationToken, string? persistedEmail = null)
     {
         if (session?.User is null || string.IsNullOrWhiteSpace(session.AccessToken) || string.IsNullOrWhiteSpace(session.RefreshToken))
         {
@@ -172,10 +172,10 @@ public sealed class SupabaseAuthenticationService(
         {
             return AuthenticationResult.Failure("Supabase vrátil neplatný identifikátor uživatele.");
         }
-        var email = session.User.Email ?? EmailFromAccessToken(session.AccessToken) ?? string.Empty;
+        var email = session.User.Email ?? client.Auth.CurrentUser?.Email ?? EmailFromAccessToken(session.AccessToken) ?? persistedEmail ?? string.Empty;
         var displayName = string.IsNullOrWhiteSpace(email) ? "Uživatel" : email.Split('@')[0];
         CurrentUser = new ApplicationUser(userId, email, displayName);
-        await sessionStore.SaveAsync(new PersistedSession(session.AccessToken, session.RefreshToken), cancellationToken);
+        await sessionStore.SaveAsync(new PersistedSession(session.AccessToken, session.RefreshToken, email), cancellationToken);
         SessionChanged?.Invoke(this, EventArgs.Empty);
         return AuthenticationResult.Success(CurrentUser);
     }

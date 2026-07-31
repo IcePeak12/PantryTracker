@@ -8,7 +8,7 @@ public sealed record AuthenticationResult(bool Succeeded, ApplicationUser? User 
     public static AuthenticationResult Failure(string error) => new(false, null, error);
 }
 
-public sealed record PersistedSession(string AccessToken, string RefreshToken);
+public sealed record PersistedSession(string AccessToken, string RefreshToken, string? Email = null);
 
 public interface ITokenSessionStore
 {
