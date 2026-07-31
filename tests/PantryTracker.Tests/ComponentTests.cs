@@ -70,6 +70,8 @@ public sealed class ComponentTests
         Assert.Equal(2, cut.FindAll(".quantity-actions .btn").Count);
         Assert.NotNull(cut.Find("button[aria-label='Přidat Rýže']"));
         Assert.NotNull(cut.Find("button[aria-label='Odebrat Rýže']"));
+        Assert.Equal("−", cut.Find("button[aria-label='Odebrat Rýže']").TextContent.Trim());
+        Assert.Equal("+", cut.Find("button[aria-label='Přidat Rýže']").TextContent.Trim());
         Assert.Equal(product.ThumbnailUrl, thumbnails.LastRequestedStoragePath);
     }
 

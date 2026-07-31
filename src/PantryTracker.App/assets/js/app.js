@@ -5,10 +5,27 @@ export { offlineGetSnapshot, offlineSaveSnapshot, offlineGetOperations, offlineS
 export { registerPwaUpdates } from './pwa.js';
 
 const openSheets = new Map();
+const themeStorageKey = 'pantry.theme';
 const colorScheme = window.matchMedia('(prefers-color-scheme: dark)');
-const applySystemTheme = () => { document.documentElement.dataset.bsTheme = colorScheme.matches ? 'dark' : 'light'; };
-colorScheme.addEventListener('change', applySystemTheme);
-applySystemTheme();
+const getThemePreference = () => localStorage.getItem(themeStorageKey) || 'system';
+const applyTheme = () => {
+  const preference = getThemePreference();
+  const theme = preference === 'system' ? (colorScheme.matches ? 'dark' : 'light') : preference;
+  document.documentElement.dataset.bsTheme = theme;
+  return theme;
+};
+colorScheme.addEventListener('change', () => {
+  if (getThemePreference() === 'system') applyTheme();
+});
+applyTheme();
+
+export function getTheme() { return document.documentElement.dataset.bsTheme === 'dark' ? 'dark' : 'light'; }
+export function toggleTheme() {
+  const theme = getTheme() === 'dark' ? 'light' : 'dark';
+  localStorage.setItem(themeStorageKey, theme);
+  document.documentElement.dataset.bsTheme = theme;
+  return theme;
+}
 
 export function storageGet(key) { return localStorage.getItem(key); }
 export function storageSet(key, value) { localStorage.setItem(key, value); }

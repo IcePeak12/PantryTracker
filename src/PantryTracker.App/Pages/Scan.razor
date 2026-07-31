@@ -66,7 +66,7 @@
             {
                 <EditForm Model="attachForm" OnValidSubmit="AttachAsync"><DataAnnotationsValidator />
                     <div class="mt-3"><label class="form-label" for="product-search">Hledat produkt</label><input id="product-search" class="form-control" value="@productSearch" @oninput="SearchProductsAsync" /></div>
-                    <div class="mt-3"><label class="form-label" for="attach-product">Produkt</label><select id="attach-product" class="form-select" @bind="attachForm.ProductId"><option value="">Vyberte produkt</option>@foreach (var product in productChoices) { <option value="@product.Id">@product.Name (@InventoryRules.FormatUnit(product.Unit))@(!product.IsActive ? " – neaktivní" : null)</option> }</select></div>
+                    <div class="mt-3"><label class="form-label" for="attach-product">Produkt</label><select id="attach-product" class="form-select" @bind="attachForm.ProductId"><option value="">Vyberte produkt</option>@foreach (var product in FilteredProductChoices) { <option value="@product.Id">@product.Name (@InventoryRules.FormatUnit(product.Unit))@(!product.IsActive ? " – neaktivní" : null)</option> }</select></div>
                     <div class="row g-2 mt-1"><div class="col-6"><label class="form-label" for="attach-quantity">Velikost balení</label><InputNumber id="attach-quantity" class="form-control" min="0.001" @bind-Value="attachForm.PackageQuantity" /></div><div class="col-6"><label class="form-label" for="attach-brand">Značka</label><InputText id="attach-brand" class="form-control" @bind-Value="attachForm.Brand" /></div></div>
                     @if (SelectedChoice is not null) { <p class="alert alert-info mt-3">Tento kód bude přidávat nebo odebírat @attachForm.PackageQuantity.ToString("0.###") @InventoryRules.FormatUnit(SelectedChoice.Unit) produktu @SelectedChoice.Name.</p> }
                     <div class="d-grid gap-2 mt-3"><button class="btn btn-primary btn-lg" type="submit" disabled="@submitting">Uložit a změnit zásobu</button><button class="btn btn-ghost-secondary" type="button" @onclick="() => unknownMode = UnknownMode.Choice">Zpět</button></div>
@@ -77,6 +77,7 @@
                 <EditForm Model="createForm" OnValidSubmit="CreateAsync"><DataAnnotationsValidator />
                     <div class="mt-3"><label class="form-label" for="new-name">Název produktu</label><InputText id="new-name" class="form-control" @bind-Value="createForm.Name" /></div>
                     <div class="row g-2 mt-1"><div class="col-6"><label class="form-label" for="new-unit">Skladová jednotka</label><InputSelect id="new-unit" class="form-select" @bind-Value="createForm.Unit">@foreach (var unit in Enum.GetValues<StockUnit>()) { <option value="@unit">@InventoryRules.FormatUnit(unit)</option> }</InputSelect></div><div class="col-6"><label class="form-label" for="new-package">Velikost balení</label><InputNumber id="new-package" class="form-control" min="0.001" @bind-Value="createForm.PackageQuantity" /></div></div>
+                    <div class="mt-2"><label class="form-label" for="new-brand">Značka <span class="text-secondary">(volitelné)</span></label><InputText id="new-brand" class="form-control" @bind-Value="createForm.Brand" /></div>
                     <div class="mt-2"><label class="form-label" for="new-location">Výchozí místo</label><InputSelect id="new-location" class="form-select" @bind-Value="createForm.LocationId">@foreach (var location in inventorySnapshot?.Locations ?? []) { <option value="@location.Id">@location.Name</option> }</InputSelect></div>
                     <div class="mt-2"><label class="form-label" for="new-minimum">Minimální zásoba (volitelně)</label><InputNumber id="new-minimum" class="form-control" min="0" @bind-Value="createForm.MinimumQuantity" /></div>
                     <div class="d-grid gap-2 mt-3"><button class="btn btn-primary btn-lg" type="submit" disabled="@submitting">Vytvořit a změnit zásobu</button><button class="btn btn-ghost-secondary" type="button" @onclick="() => unknownMode = UnknownMode.Choice">Zpět</button></div>
@@ -100,10 +101,11 @@
     private string status = "Spouštím kameru…", manualCode = string.Empty, productSearch = string.Empty;
     private string? scannerError, flowError;
     private UnknownMode unknownMode;
-    private IReadOnlyList<BarcodeProductChoice> productChoices = [];
+    private IReadOnlyList<BarcodeProductChoice> allProductChoices = [];
     private readonly AttachForm attachForm = new();
     private readonly CreateForm createForm = new();
-    private BarcodeProductChoice? SelectedChoice => productChoices.FirstOrDefault(item => item.Id == attachForm.ProductId);
+    private IEnumerable<BarcodeProductChoice> FilteredProductChoices => allProductChoices.Where(item => item.Name.Contains(productSearch, StringComparison.CurrentCultureIgnoreCase));
+    private BarcodeProductChoice? SelectedChoice => allProductChoices.FirstOrDefault(item => item.Id == attachForm.ProductId);
     private BarcodeReference? BarcodeReference => selectedLookup is null ? null : new(selectedLookup.BarcodeId, selectedLookup.Code, selectedLookup.PackageQuantity);
 
     protected override async Task OnInitializedAsync() { Scanner.Detected += ScannerDetected; continueScanning = !string.Equals(await Preferences.GetValueAsync("pantry.scan.continue", disposal.Token), "false", StringComparison.OrdinalIgnoreCase); }
@@ -142,10 +144,10 @@
         finally { loading = false; StateHasChanged(); }
     }
 
-    private async Task BeginAttachAsync() { unknownMode = UnknownMode.Attach; await LoadChoicesAsync(string.Empty); }
+    private async Task BeginAttachAsync() { unknownMode = UnknownMode.Attach; productSearch = string.Empty; await LoadChoicesAsync(); }
     private async Task BeginCreateAsync() { await EnsureInventoryAsync(); createForm.LocationId = inventorySnapshot?.Locations.FirstOrDefault()?.Id ?? Guid.Empty; unknownMode = UnknownMode.Create; }
-    private async Task SearchProductsAsync(ChangeEventArgs args) { productSearch = args.Value?.ToString() ?? string.Empty; await LoadChoicesAsync(productSearch); }
-    private async Task LoadChoicesAsync(string query) { if (State.ActiveMembership is not null) productChoices = await Catalog.SearchProductsAsync(State.ActiveMembership.Household.Id, query, disposal.Token); }
+    private Task SearchProductsAsync(ChangeEventArgs args) { productSearch = args.Value?.ToString() ?? string.Empty; return Task.CompletedTask; }
+    private async Task LoadChoicesAsync() { if (State.ActiveMembership is not null) allProductChoices = await Catalog.SearchProductsAsync(State.ActiveMembership.Household.Id, string.Empty, disposal.Token); }
     private async Task EnsureInventoryAsync() { if (State.ActiveMembership is null) return; var householdId = State.ActiveMembership.Household.Id; if (inventorySnapshot is null || inventoryHouseholdId != householdId) { inventorySnapshot = await Inventory.GetInventoryAsync(householdId, cancellationToken: disposal.Token); inventoryHouseholdId = householdId; } }
 
     private async Task AttachAsync()
@@ -161,7 +163,7 @@
     {
         if (submitting || lastResult is null || State.ActiveMembership is null) return;
         submitting = true; flowError = null;
-        try { await Catalog.CreateProductWithBarcodeAsync(new(State.ActiveMembership.Household.Id, createForm.Name, null, createForm.Unit, createForm.PackageQuantity, createForm.LocationId, createForm.MinimumQuantity, lastResult.NormalizedText, lastResult.Format, null, null), disposal.Token); await ContinueAfterCatalogMutationAsync(); }
+        try { await Catalog.CreateProductWithBarcodeAsync(new(State.ActiveMembership.Household.Id, createForm.Name, null, createForm.Unit, createForm.PackageQuantity, createForm.LocationId, createForm.MinimumQuantity, lastResult.NormalizedText, lastResult.Format, createForm.Brand, null), disposal.Token); await ContinueAfterCatalogMutationAsync(); }
         catch (Exception exception) when (exception is not OperationCanceledException) { await RecoverDuplicateAsync(); }
         finally { submitting = false; }
     }
@@ -183,5 +185,5 @@
     public async ValueTask DisposeAsync() { if (disposed) return; disposed = true; Scanner.Detected -= ScannerDetected; disposal.Cancel(); try { await Scanner.StopAsync(); } catch (JSDisconnectedException) { } await Scanner.DisposeAsync(); disposal.Dispose(); }
     private enum UnknownMode { Choice, Attach, Create }
     private sealed class AttachForm { public Guid ProductId { get; set; } public decimal PackageQuantity { get; set; } = 1; public string? Brand { get; set; } }
-    private sealed class CreateForm { public string Name { get; set; } = string.Empty; public StockUnit Unit { get; set; } = StockUnit.Piece; public decimal PackageQuantity { get; set; } = 1; public Guid LocationId { get; set; } public decimal? MinimumQuantity { get; set; } }
+    private sealed class CreateForm { public string Name { get; set; } = string.Empty; public StockUnit Unit { get; set; } = StockUnit.Piece; public decimal PackageQuantity { get; set; } = 1; public string? Brand { get; set; } public Guid LocationId { get; set; } public decimal? MinimumQuantity { get; set; } }
 }

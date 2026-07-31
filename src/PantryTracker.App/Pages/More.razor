@@ -1,9 +1,37 @@
 @page "/more"
 @attribute [Authorize]
 @inject AppState State
+
 <PageTitle>Více – PantryTracker</PageTitle>
-<h1>Více</h1><div class="list-group">
-    @if (State.ActiveMembership?.Role is HouseholdRole.Owner or HouseholdRole.Admin) { <a class="list-group-item list-group-item-action" href="admin">Administrace</a> }
-    <a class="list-group-item list-group-item-action" href="shopping">Nákup</a>
-    <a class="list-group-item list-group-item-action" href="offline">Offline změny</a>
-</div>
+
+<header class="more-hero">
+    <span class="more-hero__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5a1 1 0 0 1 1 -1h3l2 3h9a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-3l-2 2h-4l-2 -2h-3a1 1 0 0 1 -1 -1v-13" /><path d="M12 10v4" /><path d="M10 12h4" /></svg></span>
+    <div>
+        <h1>Více</h1>
+        <p>@State.ActiveMembership?.Household.Name</p>
+    </div>
+</header>
+
+<section class="more-card" aria-labelledby="more-actions-title">
+    <h2 id="more-actions-title" class="visually-hidden">Další možnosti</h2>
+    <div class="more-actions">
+        @if (State.ActiveMembership?.Role is HouseholdRole.Owner or HouseholdRole.Admin)
+        {
+            <a class="more-action more-action--primary" href="admin">
+                <span class="more-action__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 15.5a3.5 3.5 0 1 0 0 -7a3.5 3.5 0 0 0 0 7z" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06 .06a2 2 0 1 1 -2.83 2.83l-.06 -.06a1.65 1.65 0 0 0 -1.82 -.33a1.65 1.65 0 0 0 -1 1.51v.17a2 2 0 1 1 -4 0v-.09a1.65 1.65 0 0 0 -1.08 -1.51a1.65 1.65 0 0 0 -1.82 .33l-.06 .06a2 2 0 1 1 -2.83 -2.83l.06 -.06a1.65 1.65 0 0 0 .33 -1.82a1.65 1.65 0 0 0 -1.51 -1h-.17a2 2 0 1 1 0 -4h.09a1.65 1.65 0 0 0 1.51 -1.08a1.65 1.65 0 0 0 -.33 -1.82l-.06 -.06a2 2 0 1 1 2.83 -2.83l.06 .06a1.65 1.65 0 0 0 1.82 .33h.08a1.65 1.65 0 0 0 .99 -1.51v-.17a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51a1.65 1.65 0 0 0 1.82 -.33l.06 -.06a2 2 0 1 1 2.83 2.83l-.06 .06a1.65 1.65 0 0 0 -.33 1.82v.08a1.65 1.65 0 0 0 1.51 .99h.17a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0 -1.51 1z" /></svg></span>
+                <span class="more-action__content"><strong>Administrace</strong><small>Produkty, kategorie a skladová místa</small></span>
+                <svg class="more-action__arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6l-6 6" /></svg>
+            </a>
+        }
+        <a class="more-action" href="shopping">
+            <span class="more-action__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 19a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-9h-16v9z" /><path d="M16 10v-2a4 4 0 0 0 -8 0v2" /><path d="M9 15l2 2l4 -4" /></svg></span>
+            <span class="more-action__content"><strong>Nákupní seznam</strong><small>Co je potřeba pořídit</small></span>
+            <svg class="more-action__arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6l-6 6" /></svg>
+        </a>
+        <a class="more-action" href="offline">
+            <span class="more-action__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 10a5 5 0 1 1 10 0v3a5 5 0 0 1 -10 0v-3" /><path d="M5 13a7 7 0 0 0 14 0" /><path d="M12 20v2" /></svg></span>
+            <span class="more-action__content"><strong>Offline změny</strong><small>Fronta změn čekajících na odeslání</small></span>
+            <svg class="more-action__arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6l-6 6" /></svg>
+        </a>
+    </div>
+</section>

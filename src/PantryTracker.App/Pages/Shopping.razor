@@ -9,7 +9,7 @@
 
 <PageTitle>Nákup – PantryTracker</PageTitle>
 <header class="mb-3"><h1 class="mb-1">Nákupní seznam</h1><p class="text-secondary mb-0">Položky pro domácnost @State.ActiveMembership?.Household.Name</p></header>
-<label class="form-check form-switch mb-3"><input class="form-check-input" type="checkbox" checked="@completeOnScan" @onchange="CompleteOnScanChangedAsync" /><span class="form-check-label">Po přidání stejného naskenovaného produktu označit položku automaticky jako koupenou</span></label>
+<label class="form-check form-switch mb-3"><input class="form-check-input" type="checkbox" checked="@completeOnScan" @onchange="CompleteOnScanChangedAsync" /><span class="form-check-label">Při skenování označit jako koupené</span></label>
 
 <section class="card mb-3" aria-labelledby="add-shopping-title"><div class="card-body">
     <h2 id="add-shopping-title" class="h3">Přidat položku</h2>

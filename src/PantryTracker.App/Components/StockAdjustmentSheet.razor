@@ -27,7 +27,7 @@
                 <button class="btn btn-outline-secondary touch-target" @onclick="Increase" aria-label="Zvýšit množství">+</button>
             </div><div class="form-hint text-center">@InventoryRules.FormatUnit(Product.Unit)</div></div>
             <div class="d-flex gap-2 flex-wrap mb-4" aria-label="Rychlé hodnoty">@foreach (var quick in QuickAmounts) { <button class="btn btn-outline-secondary" @onclick="() => amount = quick">@quick.ToString("0.###")</button> }</div>
-            <div class="alert alert-info" role="status">Po @(mode == AdjustmentMode.Add ? "přidání" : "odebrání") bude ve vybraném místě @ProjectedQuantity.ToString("0.###") @InventoryRules.FormatUnit(Product.Unit). Autoritativní stav potvrdí server.</div>
+            <div class="alert alert-info" role="status">Po @(mode == AdjustmentMode.Add ? "přidání" : "odebrání") bude ve vybraném místě @ProjectedQuantity.ToString("0.###") @InventoryRules.FormatUnit(Product.Unit).</div>
             <div class="d-grid gap-2"><button class="btn btn-primary btn-lg" @onclick="SubmitAsync" disabled="@submitting">@(mode == AdjustmentMode.Add ? "Přidat do zásob" : "Odebrat ze zásob")</button><button class="btn btn-ghost-secondary" @onclick="CloseAsync">Zrušit</button></div>
         </section>
     </div>

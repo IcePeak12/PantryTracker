@@ -2,10 +2,15 @@
 @inject HouseholdBootstrapper Bootstrapper
 @inject IAuthenticationService Authentication
 @inject NavigationManager Navigation
+@inject IJSRuntime JS
+@implements IAsyncDisposable
 
 <header class="app-topbar navbar navbar-expand-md border-bottom" aria-label="Horní lišta">
     <div class="container-fluid py-2">
-        <span class="navbar-brand d-lg-none">PantryTracker</span>
+        <span class="navbar-brand app-brand d-lg-none">
+            <svg class="app-brand__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2l0 -14" /><path d="M5 10h14" /><path d="M9 13v3" /><path d="M9 6v1" /></svg>
+            <span>PantryTracker</span>
+        </span>
         <div class="ms-auto d-flex align-items-center gap-2">
             @if (!State.IsOnline)
             {
@@ -21,10 +26,27 @@
                     }
                 </select>
             }
+            <button type="button" class="btn btn-ghost-secondary touch-target theme-toggle" @onclick="ToggleThemeAsync" aria-label="@(theme == "dark" ? "Přepnout do světlého režimu" : "Přepnout do tmavého režimu")" title="@(theme == "dark" ? "Světlý režim" : "Tmavý režim")">
+                @if (theme == "dark")
+                {
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v2" /><path d="M12 19v2" /><path d="M5.64 5.64l1.42 1.42" /><path d="M16.94 16.94l1.42 1.42" /><path d="M3 12h2" /><path d="M19 12h2" /><path d="M5.64 18.36l1.42 -1.42" /><path d="M16.94 7.06l1.42 -1.42" /><circle cx="12" cy="12" r="4" /></svg>
+                }
+                else
+                {
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c.132 0 .263 .005 .393 .014a7.37 7.37 0 0 0 6.593 10.993a7.36 7.36 0 0 0 2.023 -.28a9 9 0 1 1 -9.01 -10.727z" /></svg>
+                }
+            </button>
             <div class="dropdown">
-                <button class="btn btn-ghost-secondary dropdown-toggle touch-target" data-bs-toggle="dropdown" aria-label="Uživatelské menu">@Authentication.CurrentUser?.DisplayName</button>
-                <div class="dropdown-menu dropdown-menu-end">
-                    <span class="dropdown-item-text small text-secondary">@Authentication.CurrentUser?.Email</span>
+                <button class="btn btn-ghost-secondary dropdown-toggle touch-target topbar-user" data-bs-toggle="dropdown" aria-label="Uživatelské menu">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="10" r="3" /><path d="M6.5 19a6 6 0 0 1 11 0" /></svg>
+                    <span class="topbar-user__name">@UserLabel</span>
+                </button>
+                <div class="dropdown-menu dropdown-menu-end user-menu">
+                    <div class="user-menu__identity">
+                        <strong>@UserLabel</strong>
+                        <span>@Authentication.CurrentUser?.Email</span>
+                    </div>
+                    <div class="dropdown-divider"></div>
                     <button class="dropdown-item" @onclick="SignOutAsync">Odhlásit se</button>
                 </div>
             </div>
@@ -33,6 +55,24 @@
 </header>
 
 @code {
+    private IJSObjectReference? module;
+    private string theme = "light";
+    private string UserLabel => string.IsNullOrWhiteSpace(Authentication.CurrentUser?.DisplayName)
+        ? Authentication.CurrentUser?.Email ?? "Uživatel"
+        : Authentication.CurrentUser.DisplayName;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/app.bundle.js");
+        theme = await module.InvokeAsync<string>("getTheme");
+        await InvokeAsync(StateHasChanged);
+    }
+
     private async Task SwitchHouseholdAsync(ChangeEventArgs args)
     {
         if (Guid.TryParse(args.Value?.ToString(), out var id))
@@ -48,5 +88,28 @@
         await Authentication.SignOutAsync();
         State.Clear();
         Navigation.NavigateTo("login", replace: true);
+    }
+
+    private async Task ToggleThemeAsync()
+    {
+        module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/app.bundle.js");
+        theme = await module.InvokeAsync<string>("toggleTheme");
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (module is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await module.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // Navigace nebo uzavření stránky může JS runtime odpojit před dispose komponenty.
+        }
     }
 }

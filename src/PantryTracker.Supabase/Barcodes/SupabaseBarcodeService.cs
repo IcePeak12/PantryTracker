@@ -35,7 +35,7 @@ public sealed class SupabaseBarcodeService(ISupabaseRestClient rest, IInventoryQ
     {
         var query = search.Trim();
         var filter = query.Length == 0 ? string.Empty : $"&name=ilike.*{Uri.EscapeDataString(query)}*";
-        var rows = await rest.GetAsync<ProductRow[]>($"rest/v1/products?household_id=eq.{householdId:D}&select=id,name,stock_unit,is_active{filter}&order=name&limit=20", cancellationToken) ?? [];
+        var rows = await rest.GetAsync<ProductRow[]>($"rest/v1/products?household_id=eq.{householdId:D}&select=id,name,stock_unit,is_active{filter}&order=name&limit=1000", cancellationToken) ?? [];
         return rows.Select(row => new BarcodeProductChoice(row.Id, row.Name, ParseUnit(row.StockUnit), row.IsActive)).ToArray();
     }
 
