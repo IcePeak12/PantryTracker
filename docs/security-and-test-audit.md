@@ -17,8 +17,8 @@ Audit proveden 30. 7. 2026 nad aktuální pracovní kopií. „Staticky ověřen
 | SECURITY DEFINER | Staticky ověřeno | funkce mají explicitní prázdný `search_path`, vlastní auth/role kontroly a omezené granty | čeká na DB test |
 | Frontend závislosti | Ověřeno | `npm audit`: 0 zranitelností; `npm outdated`: žádné přímé npm update | ZXing vyžaduje Node 24 pro install; CI používá Node 24 |
 | NuGet zranitelnosti | Ověřeno | `dotnet list package --vulnerable --include-transitive`: 0 | některé bezpečné transitive/test balíčky mají novější verzi; major upgrade nebyl proveden bez regresního cyklu |
-| .NET testy | Ověřeno | Release: 74/74 včetně bezpečného base-relative `returnUrl` | neobsahují skutečný browser/Supabase transport |
-| Node testy | Ověřeno | 8/8 včetně kontroly Pages base path a SRI hashů | IndexedDB je primárně kryt přes aplikační fake store |
+| .NET testy | Ověřeno | Release: 76/76 včetně bezpečného base-relative `returnUrl`, atomické obnovy auth stavu a výchozího místa | neobsahují skutečný browser/Supabase transport |
+| Node testy | Ověřeno | 9/9 včetně mobilního image fallbacku a kontroly Pages base path/SRI hashů | IndexedDB je primárně kryt přes aplikační fake store |
 | Browser smoke | Částečně ověřeno | 3/3 mobilní Chromium: login validace, auth redirect, PWA manifest | onboarding, katalog, fake scanner, offline a role UI nejsou automatizované v browseru |
 | CI | Implementováno | PR workflow: npm, format, Release build/test, Playwright, failure artifacts | DB test není v CI, dokud není spolehlivý local stack |
 

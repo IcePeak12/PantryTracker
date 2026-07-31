@@ -81,6 +81,21 @@ public sealed class ComponentTests
     }
 
     [Fact]
+    public void StockAdjustmentSheet_SelectsProductDefaultLocation()
+    {
+        using var context = CreateStockContext(out var state, out _);
+        var pantry = Guid.NewGuid();
+        var cellar = Guid.NewGuid();
+        var product = InventoryRulesTests.Product("Rýže", 2, [new(pantry, "Spíž", 1), new(cellar, "Sklep", 1)]) with { DefaultLocationId = cellar };
+        var membership = HouseholdSelectionTests.Membership("Domov", HouseholdRole.Owner);
+        state.SetMemberships([membership], membership);
+
+        var cut = context.Render<StockAdjustmentSheet>(parameters => parameters.Add(item => item.Visible, true).Add(item => item.Product, product));
+
+        Assert.Equal(cellar.ToString(), cut.Find("#stock-location").GetAttribute("value"));
+    }
+
+    [Fact]
     public async Task StockAdjustmentSheet_AddCallsCommandAndRaisesRefresh()
     {
         using var context = CreateStockContext(out var state, out var command);

@@ -75,6 +75,8 @@ public sealed class BarcodeAndShoppingTests
     {
         var household = Guid.NewGuid(); var product = Guid.NewGuid(); var file = Guid.NewGuid();
         Assert.Equal($"{household:D}/{product:D}/{file:N}.webp", ThumbnailRules.CreateStoragePath(household, product, file, ".WebP"));
+        ThumbnailRules.Validate("image/heic", 100);
+        ThumbnailRules.Validate("image/heif", 100);
         Assert.Throws<ArgumentException>(() => ThumbnailRules.Validate("image/gif", 100));
         Assert.Throws<ArgumentOutOfRangeException>(() => ThumbnailRules.Validate("image/jpeg", ThumbnailRules.MaximumInputBytes + 1));
     }

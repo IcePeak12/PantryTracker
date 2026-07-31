@@ -95,7 +95,7 @@
     private BarcodeScanResult? lastResult;
     private BarcodeLookupResult? selectedLookup;
     private InventorySnapshot? inventorySnapshot;
-    private Guid operationId;
+    private Guid operationId, inventoryHouseholdId;
     private bool started, loading = true, torchEnabled, manualVisible, unknownVisible, adjustmentVisible, submitting, disposed, continueScanning = true;
     private string status = "Spouštím kameru…", manualCode = string.Empty, productSearch = string.Empty;
     private string? scannerError, flowError;
@@ -143,10 +143,10 @@
     }
 
     private async Task BeginAttachAsync() { unknownMode = UnknownMode.Attach; await LoadChoicesAsync(string.Empty); }
-    private async Task BeginCreateAsync() { unknownMode = UnknownMode.Create; await EnsureInventoryAsync(); createForm.LocationId = inventorySnapshot?.Locations.FirstOrDefault()?.Id ?? Guid.Empty; }
+    private async Task BeginCreateAsync() { await EnsureInventoryAsync(); createForm.LocationId = inventorySnapshot?.Locations.FirstOrDefault()?.Id ?? Guid.Empty; unknownMode = UnknownMode.Create; }
     private async Task SearchProductsAsync(ChangeEventArgs args) { productSearch = args.Value?.ToString() ?? string.Empty; await LoadChoicesAsync(productSearch); }
     private async Task LoadChoicesAsync(string query) { if (State.ActiveMembership is not null) productChoices = await Catalog.SearchProductsAsync(State.ActiveMembership.Household.Id, query, disposal.Token); }
-    private async Task EnsureInventoryAsync() { if (inventorySnapshot is null && State.ActiveMembership is not null) inventorySnapshot = await Inventory.GetInventoryAsync(State.ActiveMembership.Household.Id, cancellationToken: disposal.Token); }
+    private async Task EnsureInventoryAsync() { if (State.ActiveMembership is null) return; var householdId = State.ActiveMembership.Household.Id; if (inventorySnapshot is null || inventoryHouseholdId != householdId) { inventorySnapshot = await Inventory.GetInventoryAsync(householdId, cancellationToken: disposal.Token); inventoryHouseholdId = householdId; } }
 
     private async Task AttachAsync()
     {

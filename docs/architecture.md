@@ -16,11 +16,11 @@ Každý projekt je členěný podle funkcí Authentication, Households, Inventor
 
 ## Browser interop
 
-ZXing a práce s canvasem jsou izolované v ES modulech. Razor stránka používá mockovatelné `IBarcodeScanner`; adaptér vlastní `DotNetObjectReference`, decode loop i media tracky a při stop/dispose je uvolní. Podporované hints omezují dekódování na EAN-13, EAN-8, UPC-A, UPC-E a Code 128. Zpracování thumbnails před uploadem ořízne obrázek na čtverec, zmenší jej na 256 px a exportuje WebP s JPEG fallbackem.
+ZXing a práce s canvasem jsou izolované v ES modulech. Razor stránka používá mockovatelné `IBarcodeScanner`; adaptér vlastní `DotNetObjectReference`, decode loop i media tracky a při stop/dispose je uvolní. Podporované hints omezují dekódování na EAN-13, EAN-8, UPC-A, UPC-E a Code 128. Zpracování thumbnails přijímá také mobilní HEIC/HEIF, používá `createImageBitmap` s HTML image fallbackem, před uploadem obrázek ořízne na čtverec, zmenší jej na 256 px a exportuje WebP s JPEG fallbackem.
 
 ## Autentizace
 
-Supabase adapter ukládá dvojici access/refresh token do izolovaného JS modulu, obnovuje session před vyhodnocením chráněné route a automatické obnovení deleguje SDK. Token se neposílá do logu. REST klient přidává bearer token centralizovaně, bezpečný GET opakuje jednou při přechodné chybě; zápisové RPC automaticky neopakuje.
+Supabase adapter ukládá dvojici access/refresh token do izolovaného JS modulu, obnovuje session před vyhodnocením chráněné route a automatické obnovení deleguje SDK. Provider zveřejní jediný probíhající restore task ještě před zpracováním synchronní session notifikace, takže refresh chráněné route nevytvoří přechodný anonymní stav. Token se neposílá do logu. REST klient přidává bearer token centralizovaně, bezpečný GET opakuje jednou při přechodné chybě; zápisové RPC automaticky neopakuje.
 
 ## Stav aplikace
 

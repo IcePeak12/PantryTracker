@@ -20,11 +20,11 @@ public interface IProductThumbnailService
 public static class ThumbnailRules
 {
     public const long MaximumInputBytes = 10 * 1024 * 1024;
-    public static readonly ISet<string> AllowedTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "image/jpeg", "image/png", "image/webp" };
+    public static readonly ISet<string> AllowedTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "image/jpeg", "image/png", "image/webp", "image/heic", "image/heif" };
 
     public static void Validate(string contentType, long length)
     {
-        if (!AllowedTypes.Contains(contentType)) throw new ArgumentException("Použijte obrázek JPEG, PNG nebo WebP.", nameof(contentType));
+        if (!AllowedTypes.Contains(contentType)) throw new ArgumentException("Použijte obrázek JPEG, PNG, WebP, HEIC nebo HEIF.", nameof(contentType));
         if (length <= 0 || length > MaximumInputBytes) throw new ArgumentOutOfRangeException(nameof(length), "Obrázek může mít nejvýše 10 MB.");
     }
 

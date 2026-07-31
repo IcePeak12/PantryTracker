@@ -1,5 +1,6 @@
 using System.Net;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
 using PantryTracker.App.Services;
 using PantryTracker.Core.Authentication;
 using PantryTracker.Core.Common;
@@ -47,6 +48,26 @@ public sealed class AuthenticationTests
         var state = await provider.GetAuthenticationStateAsync();
 
         Assert.False(state.User.Identity?.IsAuthenticated);
+        Assert.Equal(1, auth.RestoreCount);
+    }
+
+    [Fact]
+    public async Task AuthenticationState_DoesNotPublishAnonymousStateWhileRestoreIsPending()
+    {
+        var user = new ApplicationUser(Guid.NewGuid(), "persisted@example.cz", "Persisted");
+        using var auth = new FakeAuthenticationService { User = user, PauseRestore = true, RaiseSessionChangedDuringRestore = true };
+        using var provider = new PantryAuthenticationStateProvider(auth);
+        Task<AuthenticationState>? notifiedState = null;
+        provider.AuthenticationStateChanged += task => notifiedState = task;
+
+        var initialState = provider.GetAuthenticationStateAsync();
+        await auth.RestoreStarted;
+
+        Assert.NotNull(notifiedState);
+        Assert.False(notifiedState.IsCompleted);
+        auth.CompleteRestore();
+        Assert.True((await initialState).User.Identity?.IsAuthenticated);
+        Assert.True((await notifiedState).User.Identity?.IsAuthenticated);
         Assert.Equal(1, auth.RestoreCount);
     }
 
@@ -124,8 +145,12 @@ internal sealed class TestNavigationManager : NavigationManager
 
 internal sealed class FakeAuthenticationService : IAuthenticationService, IDisposable
 {
+    private readonly TaskCompletionSource restoreStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource restoreCompletion = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public bool RaiseSessionChangedDuringRestore { get; set; }
+    public bool PauseRestore { get; set; }
     public int RestoreCount { get; private set; }
+    public Task RestoreStarted => restoreStarted.Task;
     public ApplicationUser? User { get; set; }
     public ApplicationUser? CurrentUser => User;
     public bool IsAuthenticated => User is not null;
@@ -134,7 +159,8 @@ internal sealed class FakeAuthenticationService : IAuthenticationService, IDispo
     public Task<AuthenticationResult> RegisterAsync(string email, string password, CancellationToken cancellationToken = default) => Task.FromResult(AuthenticationResult.Success(User));
     public Task<AuthenticationResult> SignInAsync(string email, string password, CancellationToken cancellationToken = default) => Task.FromResult(AuthenticationResult.Success(User));
     public Task SignOutAsync(CancellationToken cancellationToken = default) { User = null; SessionChanged?.Invoke(this, EventArgs.Empty); return Task.CompletedTask; }
-    public Task<AuthenticationResult> RestoreSessionAsync(CancellationToken cancellationToken = default) { RestoreCount++; if (RaiseSessionChangedDuringRestore) SessionChanged?.Invoke(this, EventArgs.Empty); IsRestoring = false; return Task.FromResult(AuthenticationResult.Success(User)); }
+    public async Task<AuthenticationResult> RestoreSessionAsync(CancellationToken cancellationToken = default) { RestoreCount++; IsRestoring = true; if (RaiseSessionChangedDuringRestore) SessionChanged?.Invoke(this, EventArgs.Empty); restoreStarted.TrySetResult(); if (PauseRestore) await restoreCompletion.Task.WaitAsync(cancellationToken); IsRestoring = false; return AuthenticationResult.Success(User); }
+    public void CompleteRestore() => restoreCompletion.TrySetResult();
     public Task<AuthenticationResult> RefreshSessionAsync(CancellationToken cancellationToken = default) => Task.FromResult(AuthenticationResult.Success(User));
     public Task<AuthenticationResult> CompleteCallbackAsync(string accessToken, string refreshToken, CancellationToken cancellationToken = default) => Task.FromResult(AuthenticationResult.Success(User));
     public Task<AuthenticationResult> RequestPasswordResetAsync(string email, Uri redirectTo, CancellationToken cancellationToken = default) => Task.FromResult(AuthenticationResult.Success(null));

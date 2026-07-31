@@ -22,10 +22,18 @@ public sealed class PantryAuthenticationStateProvider : AuthenticationStateProvi
         if (!restorationStarted)
         {
             restorationStarted = true;
-            restoration = authentication.RestoreSessionAsync();
+            restoration = RestoreAfterInitialRenderAsync();
         }
         if (restoration is not null) await restoration;
         return new AuthenticationState(CreatePrincipal(authentication.CurrentUser));
+    }
+
+    private async Task<AuthenticationResult> RestoreAfterInitialRenderAsync()
+    {
+        // Publish the restoration task before Supabase can synchronously raise SessionChanged.
+        // Otherwise AuthorizeRouteView can briefly observe an anonymous user and redirect on refresh.
+        await Task.Yield();
+        return await authentication.RestoreSessionAsync();
     }
 
     private void HandleSessionChanged(object? sender, EventArgs eventArgs) =>

@@ -1,4 +1,6 @@
 .app-shell { min-height: 100dvh; }
+.btn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.btn-group > .btn { min-width: 0; }
 .app-main { padding: 1rem 1rem calc(var(--pt-bottom-nav-height) + var(--pt-safe-bottom) + 1rem); }
 .app-sidebar { display: none; }
 .app-topbar { position: sticky; top: 0; z-index: 1010; background: var(--tblr-bg-surface); }

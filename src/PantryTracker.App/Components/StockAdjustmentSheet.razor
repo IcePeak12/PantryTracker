@@ -67,11 +67,18 @@
         if (!Visible || Product is null || initializedProduct == Product.Id) return;
         initializedProduct = Product.Id; mode = DefaultMode; amount = Barcode?.PackageQuantity ?? (DefaultAmount > 0 ? DefaultAmount : 1); error = null;
         operationId = ClientOperationId ?? Guid.NewGuid();
+        locationId = ResolveLocation(null);
         var stored = await Storage.GetValueAsync($"pantry.last-location.{Product.Id:D}");
-        locationId = Guid.TryParse(stored, out var id) && Product.Locations.Any(item => item.LocationId == id) ? id
-            : DefaultLocationId is not null && Product.Locations.Any(item => item.LocationId == DefaultLocationId) ? DefaultLocationId.Value
-            : Product.DefaultLocationId is not null && Product.Locations.Any(item => item.LocationId == Product.DefaultLocationId) ? Product.DefaultLocationId.Value
-            : Product.Locations.FirstOrDefault()?.LocationId ?? Guid.Empty;
+        locationId = ResolveLocation(stored);
+    }
+
+    private Guid ResolveLocation(string? stored)
+    {
+        var product = Product ?? throw new InvalidOperationException("Produkt není načtený.");
+        return Guid.TryParse(stored, out var id) && product.Locations.Any(item => item.LocationId == id) ? id
+            : DefaultLocationId is not null && product.Locations.Any(item => item.LocationId == DefaultLocationId) ? DefaultLocationId.Value
+            : product.DefaultLocationId is not null && product.Locations.Any(item => item.LocationId == product.DefaultLocationId) ? product.DefaultLocationId.Value
+            : product.Locations.FirstOrDefault()?.LocationId ?? Guid.Empty;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

@@ -27,6 +27,7 @@ Databázové testy vyžadují Supabase CLI a Docker. Pokud nejsou dostupné oba,
 6. Zkontrolovat mobilní bottom nav a desktop sidebar při breakpointu 992 px.
 7. Na telefonu přes HTTPS povolit a zamítnout kameru, přepnout dostupnou kameru/svítilnu a ověřit zhasnutí indikátoru kamery po odchodu.
 8. Skenovat známý i neznámý kód, včetně ručního kódu s počáteční nulou; po změně zásoby ověřit obnovení skeneru.
-9. Nahrát velkou fotografii produktu a ověřit čtvercový stabilní thumbnail bez uploadu původního souboru.
+9. Nahrát velkou fotografii produktu v JPEG i mobilním HEIC/HEIF a ověřit čtvercový stabilní thumbnail bez uploadu původního souboru.
 10. Na druhém zařízení změnit stejný produkt a ověřit cílený realtime refresh bez dvojího toastu.
+11. Na chráněné route provést refresh a ověřit, že zůstane přihlášená; v dialogu zásoby zároveň zkontrolovat okamžitě vyplněné výchozí místo.
 11. Přepnout první zařízení offline, přidat a odebrat zásobu, obnovit stránku, zkontrolovat frontu a po připojení její idempotentní odeslání.
