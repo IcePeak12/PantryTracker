@@ -2,7 +2,7 @@
 
 <article class="card product-card" aria-labelledby="product-@Product.Id">
     <div class="product-card__header">
-        <ProductThumbnail StoragePath="Product.ThumbnailUrl" ProductName="Product.Name" Category="Product.Category" />
+        <ProductThumbnail StoragePath="@Product.ThumbnailUrl" ProductName="@Product.Name" Category="@Product.Category" CategoryIcon="@Product.CategoryIcon" CategoryColor="@Product.CategoryColor" />
         <button class="btn btn-link product-card__detail text-body text-decoration-none" @onclick="OpenDetail">
             <strong id="product-@Product.Id" class="product-card__name">@Product.Name</strong>
             <small class="text-secondary">@(Product.Category ?? "Bez kategorie")</small>

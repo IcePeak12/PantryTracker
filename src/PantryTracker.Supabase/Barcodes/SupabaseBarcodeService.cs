@@ -23,7 +23,7 @@ public sealed class SupabaseBarcodeService(ISupabaseRestClient rest, IInventoryQ
             if (overview is not null)
             {
                 var locations = await rest.GetAsync<LocationRow[]>($"rest/v1/storage_locations?household_id=eq.{householdId:D}&select=id,name&order=sort_order,name", cancellationToken) ?? [];
-                product = new InventoryProduct(overview.ProductId, overview.Name, overview.CategoryName, ParseUnit(overview.StockUnit), overview.MinimumQuantity, overview.TotalQuantity,
+                product = new InventoryProduct(overview.ProductId, overview.Name, overview.CategoryName, overview.CategoryIcon, overview.CategoryColor, ParseUnit(overview.StockUnit), overview.MinimumQuantity, overview.TotalQuantity,
                     locations.Select(location => new LocationQuantity(location.Id, location.Name, overview.Locations?.FirstOrDefault(item => item.LocationId == location.Id)?.Quantity ?? 0)).ToArray(),
                     overview.DefaultLocationId, overview.ThumbnailUrl, overview.IsActive);
             }
@@ -84,6 +84,6 @@ public sealed class SupabaseBarcodeService(ISupabaseRestClient rest, IInventoryQ
     private sealed record BarcodeRow(Guid Id, [property: JsonPropertyName("product_id")] Guid ProductId, string Code, string Format, string? Label, string? Brand, [property: JsonPropertyName("package_quantity")] decimal PackageQuantity, [property: JsonPropertyName("is_active")] bool IsActive);
     private sealed record ProductRow(Guid Id, string Name, [property: JsonPropertyName("stock_unit")] string StockUnit, [property: JsonPropertyName("is_active")] bool IsActive);
     private sealed record LocationRow(Guid Id, string Name);
-    private sealed record OverviewRow([property: JsonPropertyName("product_id")] Guid ProductId, string Name, [property: JsonPropertyName("category_name")] string? CategoryName, [property: JsonPropertyName("stock_unit")] string StockUnit, [property: JsonPropertyName("minimum_quantity")] decimal MinimumQuantity, [property: JsonPropertyName("total_quantity")] decimal TotalQuantity, IReadOnlyList<LocationQuantity>? Locations, [property: JsonPropertyName("default_location_id")] Guid? DefaultLocationId, [property: JsonPropertyName("thumbnail_url")] string? ThumbnailUrl, [property: JsonPropertyName("is_active")] bool IsActive);
+    private sealed record OverviewRow([property: JsonPropertyName("product_id")] Guid ProductId, string Name, [property: JsonPropertyName("category_name")] string? CategoryName, [property: JsonPropertyName("category_icon")] string? CategoryIcon, [property: JsonPropertyName("category_color")] string? CategoryColor, [property: JsonPropertyName("stock_unit")] string StockUnit, [property: JsonPropertyName("minimum_quantity")] decimal MinimumQuantity, [property: JsonPropertyName("total_quantity")] decimal TotalQuantity, IReadOnlyList<LocationQuantity>? Locations, [property: JsonPropertyName("default_location_id")] Guid? DefaultLocationId, [property: JsonPropertyName("thumbnail_url")] string? ThumbnailUrl, [property: JsonPropertyName("is_active")] bool IsActive);
     private sealed record MutationRow([property: JsonPropertyName("product_id")] Guid ProductId, [property: JsonPropertyName("barcode_id")] Guid BarcodeId, [property: JsonPropertyName("barcode_already_exists")] bool BarcodeAlreadyExists);
 }

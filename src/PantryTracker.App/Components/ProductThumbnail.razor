@@ -7,17 +7,30 @@
 }
 else
 {
-    <div class="product-thumb product-thumb--fallback d-grid place-items-center" aria-hidden="true">@Fallback</div>
+    @if (!string.IsNullOrWhiteSpace(CategoryIcon))
+    {
+        <div class="@CategoryFallbackClass" aria-hidden="true"><span class="product-thumb__category-icon" style="@CategoryIconStyle"></span></div>
+    }
+    else
+    {
+        <div class="product-thumb product-thumb--fallback d-grid place-items-center" aria-hidden="true">@Fallback</div>
+    }
 }
 
 @code {
     [Parameter] public string? StoragePath { get; set; }
     [Parameter, EditorRequired] public string ProductName { get; set; } = string.Empty;
     [Parameter] public string? Category { get; set; }
+    [Parameter] public string? CategoryIcon { get; set; }
+    [Parameter] public string? CategoryColor { get; set; }
     private readonly CancellationTokenSource disposal = new();
     private string? loadedPath, signedUrl;
     private bool failed;
     private string Fallback => !string.IsNullOrWhiteSpace(Category) ? Category[..1].ToUpperInvariant() : string.IsNullOrWhiteSpace(ProductName) ? "?" : ProductName[..1].ToUpperInvariant();
+    private string CategoryFallbackClass => string.IsNullOrWhiteSpace(CategoryColor)
+        ? "product-thumb product-thumb--category text-secondary"
+        : $"product-thumb product-thumb--category bg-{CategoryColor}-lt text-{CategoryColor}";
+    private string CategoryIconStyle => $"--food-icon: url('assets/tabler-food/{CategoryIcon}.svg')";
 
     protected override async Task OnParametersSetAsync()
     {

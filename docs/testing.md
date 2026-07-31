@@ -3,7 +3,7 @@
 ## Automatické sady
 
 - Node test ověřuje frontend pipeline, absenci CDN, normalizaci a mapování ZXing formátů, PWA manifest, network-only Supabase API a service-worker update.
-- xUnit testuje Core pravidla včetně checksumů EAN/UPC, debounce/stop, katalogových guardů, thumbnail cest a prázdné úspěšné RPC odpovědi, návrhů nákupu, realtime lifecycle a offline fronty.
+- xUnit testuje Core pravidla včetně checksumů EAN/UPC, debounce/stop, katalogových guardů, předání thumbnail cesty z karty produktu a prázdné úspěšné RPC odpovědi, návrhů nákupu, realtime lifecycle a offline fronty.
 - bUnit testuje navigaci podle rolí, mobilní/desktop shell, produktové karty, stock sheet a scanner přes fake adaptér (ruční vstup, nepodporovaná kamera, stop/dispose).
 - pgTAP v `supabase/tests/database.sql` ověřuje objekty, RLS, role, idempotenci, atomický barcode flow, nákupní RPC a vazby napříč domácnostmi.
 - Playwright v mobilním viewportu ověřuje login formulář, validační přístupnost, redirect chráněné vnořené route a dostupnost PWA manifestu. Autentizované browser scénáře zatím zůstávají ruční; nejsou vydávány za automaticky pokryté.

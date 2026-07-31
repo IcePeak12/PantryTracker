@@ -89,6 +89,28 @@ public sealed class RealtimeSynchronizationTests
 public sealed class OfflineSynchronizationTests
 {
     [Fact]
+    public async Task OnlineInventoryChange_RetriesUnconfirmedIdempotentOperationOnce()
+    {
+        var state = new AppState();
+        state.SetOnline(true);
+        var remote = new RecordingInventoryCommand();
+        var result = new InventoryChangeResult(Guid.NewGuid(), 3, true);
+        var attempts = 0;
+        remote.Handler = _ => ++attempts == 1
+            ? Task.FromException<InventoryChangeResult>(new NetworkUnavailableException("timeout"))
+            : Task.FromResult(result);
+        var realtime = new FakeHouseholdRealtimeService();
+        var service = new ResilientInventoryCommandService(remote, OfflineFixture.Create(0).Service, realtime, state);
+        var change = new InventoryChange(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1, "test", Guid.NewGuid());
+
+        var applied = await service.ApplyAsync(change);
+
+        Assert.Equal(result, applied);
+        Assert.Equal([change.ClientOperationId, change.ClientOperationId], remote.Applied.Select(item => item.ClientOperationId));
+        Assert.Equal(change.ClientOperationId, realtime.SuppressedOperationId);
+    }
+
+    [Fact]
     public async Task Queue_AddAndRemovePreserveOperationIdsAndExpectedQuantity()
     {
         var fixture = OfflineFixture.Create(10);
@@ -218,6 +240,17 @@ internal sealed class FakeRealtimeSubscription : IHouseholdRealtimeSubscription
     public ValueTask DisposeAsync() { IsDisposed = true; return ValueTask.CompletedTask; }
 }
 
+internal sealed class FakeHouseholdRealtimeService : IHouseholdRealtimeService
+{
+    public RealtimeStatus Status => new(RealtimeConnectionState.Connected);
+    public Guid? SuppressedOperationId { get; private set; }
+    public event EventHandler<RealtimeStatus>? StatusChanged { add { } remove { } }
+    public event EventHandler<HouseholdRealtimeChange>? Changed { add { } remove { } }
+    public Task SelectHouseholdAsync(Guid? householdId, CancellationToken cancellationToken = default) => Task.CompletedTask;
+    public void SuppressLocalOperation(Guid clientOperationId) => SuppressedOperationId = clientOperationId;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+}
+
 internal sealed class FakeInventoryQuery : IInventoryQueryService
 {
     public List<(Guid Household, Guid? Product)> Invalidations { get; } = [];
@@ -264,8 +297,8 @@ internal sealed class OfflineFixture
 {
     private OfflineFixture(decimal quantity)
     {
-        var location = new StorageLocation(LocationId, HouseholdId, "Spíž", null, 0, true);
-        var product = new InventoryProduct(ProductId, "Rýže", null, StockUnit.Kg, 1, quantity, [new(LocationId, "Spíž", quantity)], LocationId, null);
+        var location = new StorageLocation(LocationId, HouseholdId, "Spíž", null, null, 0, true);
+        var product = new InventoryProduct(ProductId, "Rýže", null, null, null, StockUnit.Kg, 1, quantity, [new(LocationId, "Spíž", quantity)], LocationId, null);
         Store.SaveSnapshotAsync(new(HouseholdId, new([product], [location], DateTimeOffset.UtcNow), new([], []), DateTimeOffset.UtcNow)).GetAwaiter().GetResult();
         State.SetOnline(false);
         Service = NewService();

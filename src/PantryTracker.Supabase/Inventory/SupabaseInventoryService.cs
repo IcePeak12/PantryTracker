@@ -16,12 +16,12 @@ public sealed class SupabaseInventoryService(ISupabaseRestClient restClient) : I
         }
 
         var path = $"rest/v1/inventory_product_overview?household_id=eq.{householdId:D}&is_active=eq.true&select=*&order=name";
-        var locationsPath = $"rest/v1/storage_locations?household_id=eq.{householdId:D}&is_active=eq.true&select=id,household_id,name,icon,sort_order,is_active&order=sort_order,name";
+        var locationsPath = $"rest/v1/storage_locations?household_id=eq.{householdId:D}&is_active=eq.true&select=id,household_id,name,icon,color,sort_order,is_active&order=sort_order,name";
         var productsTask = restClient.GetAsync<OverviewRow[]>(path, cancellationToken);
         var locationsTask = restClient.GetAsync<StorageLocationRow[]>(locationsPath, cancellationToken);
         await Task.WhenAll(productsTask, locationsTask);
         var rows = await productsTask ?? [];
-        var locations = (await locationsTask ?? []).Select(row => new Core.Households.StorageLocation(row.Id, row.HouseholdId, row.Name, row.Icon, row.SortOrder, row.IsActive)).ToArray();
+        var locations = (await locationsTask ?? []).Select(row => new Core.Households.StorageLocation(row.Id, row.HouseholdId, row.Name, row.Icon, row.Color, row.SortOrder, row.IsActive)).ToArray();
         var products = rows.Select(MapProduct).Select(product => product with
         {
             Locations = locations.Select(location => new LocationQuantity(
@@ -76,7 +76,7 @@ public sealed class SupabaseInventoryService(ISupabaseRestClient restClient) : I
     }
 
     private static InventoryProduct MapProduct(OverviewRow row) => new(
-        row.ProductId, row.Name, row.CategoryName, ParseUnit(row.StockUnit), row.MinimumQuantity,
+        row.ProductId, row.Name, row.CategoryName, row.CategoryIcon, row.CategoryColor, ParseUnit(row.StockUnit), row.MinimumQuantity,
         row.TotalQuantity, row.Locations ?? [], row.DefaultLocationId, row.ThumbnailUrl, row.IsActive);
 
     private static StockUnit ParseUnit(string value) => value switch
@@ -93,6 +93,8 @@ public sealed class SupabaseInventoryService(ISupabaseRestClient restClient) : I
         [property: JsonPropertyName("product_id")] Guid ProductId,
         string Name,
         [property: JsonPropertyName("category_name")] string? CategoryName,
+        [property: JsonPropertyName("category_icon")] string? CategoryIcon,
+        [property: JsonPropertyName("category_color")] string? CategoryColor,
         [property: JsonPropertyName("stock_unit")] string StockUnit,
         [property: JsonPropertyName("minimum_quantity")] decimal MinimumQuantity,
         [property: JsonPropertyName("total_quantity")] decimal TotalQuantity,
@@ -107,7 +109,7 @@ public sealed class SupabaseInventoryService(ISupabaseRestClient restClient) : I
         [property: JsonPropertyName("storage_locations")] NestedLocationRow Location);
     private sealed record NestedLocationRow(string Name);
     private sealed record StorageLocationRow(Guid Id, [property: JsonPropertyName("household_id")] Guid HouseholdId,
-        string Name, string? Icon, [property: JsonPropertyName("sort_order")] int SortOrder,
+        string Name, string? Icon, string? Color, [property: JsonPropertyName("sort_order")] int SortOrder,
         [property: JsonPropertyName("is_active")] bool IsActive);
     private sealed record ChangeRow([property: JsonPropertyName("transaction_id")] Guid TransactionId,
         [property: JsonPropertyName("new_quantity")] decimal NewQuantity,

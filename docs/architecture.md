@@ -12,15 +12,15 @@ PantryTracker.App ───────► PantryTracker.Core
 
 ## Vertikální členění
 
-Každý projekt je členěný podle funkcí Authentication, Households, Inventory, Barcodes, Catalog, Thumbnails a Shopping. Nepoužívá se CQRS framework, MediatR, AutoMapper ani generický repository. Read model přehledu se načte jediným dotazem přes security-invoker view, má krátkou cache a invaliduje se po změně produktu.
+Každý projekt je členěný podle funkcí Authentication, Households, Inventory, Barcodes, Catalog, Thumbnails a Shopping. Nepoužívá se CQRS framework, MediatR, AutoMapper ani generický repository. Read model přehledu se načte jediným dotazem přes security-invoker view, má krátkou cache a invaliduje se po změně produktu; vytvoření produktu ve skeneru také ihned vyvolá obnovení přehledu.
 
 ## Browser interop
 
-ZXing a práce s canvasem jsou izolované v ES modulech. Razor stránka používá mockovatelné `IBarcodeScanner`; adaptér vlastní `DotNetObjectReference`, decode loop i media tracky a při stop/dispose je uvolní. Podporované hints omezují dekódování na EAN-13, EAN-8, UPC-A, UPC-E a Code 128. Zpracování thumbnails přijímá také mobilní HEIC/HEIF, používá `createImageBitmap` s HTML image fallbackem, před uploadem obrázek ořízne na čtverec, zmenší jej na 256 px a exportuje WebP s JPEG fallbackem.
+ZXing a práce s canvasem jsou izolované v ES modulech. Razor stránka používá mockovatelné `IBarcodeScanner`; adaptér vlastní `DotNetObjectReference`, decode loop i media tracky a při stop/dispose je uvolní. Podporované hints omezují dekódování na EAN-13, EAN-8, UPC-A, UPC-E a Code 128. Zpracování thumbnails přijímá také mobilní HEIC/HEIF, používá `createImageBitmap` s HTML image fallbackem, před uploadem obrázek ořízne na čtverec, zmenší jej na 256 px a exportuje WebP s JPEG fallbackem. Pokud produkt fotku nemá, read model předá ikonu a barvu kategorie a karta je použije jako vizuální fallback.
 
 ## Autentizace
 
-Supabase adapter ukládá dvojici access/refresh token do izolovaného JS modulu, obnovuje session před vyhodnocením chráněné route a automatické obnovení deleguje SDK. Provider vytvoří sdílený completion handle ještě před spuštěním obnovy a všechny souběžné i synchronně vyvolané dotazy na stav čekají na tentýž pokus, takže refresh chráněné route nevytvoří přechodný anonymní stav. Token se neposílá do logu. REST klient přidává bearer token centralizovaně, bezpečný GET opakuje jednou při přechodné chybě a úspěšné void RPC přijímá i jako `204` nebo prázdné tělo; zápisové RPC automaticky neopakuje.
+Supabase adapter ukládá dvojici access/refresh token do izolovaného JS modulu, obnovuje session před vyhodnocením chráněné route a automatické obnovení deleguje SDK. Provider vytvoří sdílený completion handle ještě před spuštěním obnovy a všechny souběžné i synchronně vyvolané dotazy na stav čekají na tentýž pokus, takže refresh chráněné route nevytvoří přechodný anonymní stav. Token se neposílá do logu. REST klient přidává bearer token centralizovaně, bezpečný GET opakuje jednou při přechodné chybě a úspěšné void RPC přijímá i jako `204` nebo prázdné tělo; zápisové RPC automaticky neopakuje. Výjimkou je `apply_inventory_change`, které klient při nedoručeném potvrzení jednou zopakuje se stejným `client_operation_id`; databázová funkce tak druhý požadavek bezpečně jen potvrdí.
 
 ## Stav aplikace
 

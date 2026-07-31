@@ -1,6 +1,7 @@
 :root {
   --pt-bottom-nav-height: 4.75rem;
   --pt-sidebar-width: 15rem;
+  --pt-safe-top: env(safe-area-inset-top, 0px);
   --pt-safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 

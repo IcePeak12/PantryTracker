@@ -47,6 +47,6 @@ public sealed class InventoryRulesTests
     }
 
     internal static InventoryProduct Product(string name, decimal total, IReadOnlyList<LocationQuantity>? locations = null) =>
-        new(Guid.NewGuid(), name, "Potraviny", StockUnit.Piece, 1, total,
+        new(Guid.NewGuid(), name, "Potraviny", null, null, StockUnit.Piece, 1, total,
             locations ?? [new(Guid.NewGuid(), "Spíž", total)], null, null);
 }

@@ -59,8 +59,9 @@ public sealed class ComponentTests
     public void ProductCard_ShowsMultipleLocationsAndAccessibleActions()
     {
         using var context = new BunitContext();
-        context.Services.AddSingleton<IProductThumbnailService>(new FakeThumbnailService());
-        var product = InventoryRulesTests.Product("Rýže", 3, [new(Guid.NewGuid(), "Spíž", 2), new(Guid.NewGuid(), "Sklep", 1)]);
+        var thumbnails = new FakeThumbnailService();
+        context.Services.AddSingleton<IProductThumbnailService>(thumbnails);
+        var product = InventoryRulesTests.Product("Rýže", 3, [new(Guid.NewGuid(), "Spíž", 2), new(Guid.NewGuid(), "Sklep", 1)]) with { ThumbnailUrl = "household/product/thumbnail.webp" };
         var cut = context.Render<ProductCard>(parameters => parameters.Add(item => item.Product, product));
         Assert.Contains("Spíž 2", cut.Find(".product-card__locations").TextContent, StringComparison.Ordinal);
         Assert.DoesNotContain("text-truncate", cut.Markup, StringComparison.Ordinal);
@@ -68,6 +69,23 @@ public sealed class ComponentTests
         Assert.Equal(2, cut.FindAll(".quantity-actions .btn").Count);
         Assert.NotNull(cut.Find("button[aria-label='Přidat Rýže']"));
         Assert.NotNull(cut.Find("button[aria-label='Odebrat Rýže']"));
+        Assert.Equal(product.ThumbnailUrl, thumbnails.LastRequestedStoragePath);
+    }
+
+    [Fact]
+    public void ProductThumbnail_UsesCategoryIconAndColorWhenPhotoIsMissing()
+    {
+        using var context = new BunitContext();
+        context.Services.AddSingleton<IProductThumbnailService>(new FakeThumbnailService());
+
+        var cut = context.Render<ProductThumbnail>(parameters => parameters
+            .Add(item => item.ProductName, "Rýže")
+            .Add(item => item.CategoryIcon, "bowl")
+            .Add(item => item.CategoryColor, "green"));
+
+        Assert.Contains("product-thumb--category", cut.Markup, StringComparison.Ordinal);
+        Assert.Contains("bg-green-lt", cut.Markup, StringComparison.Ordinal);
+        Assert.Contains("tabler-food/bowl.svg", cut.Markup, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -310,8 +328,9 @@ internal sealed class FakeShoppingList : IShoppingListService
 
 internal sealed class FakeThumbnailService : IProductThumbnailService
 {
+    public string? LastRequestedStoragePath { get; private set; }
     public string CreateStoragePath(Guid householdId, Guid productId, string extension) => ThumbnailRules.CreateStoragePath(householdId, productId, Guid.NewGuid(), extension);
-    public Task<string?> GetSignedUrlAsync(string? storagePath, CancellationToken cancellationToken = default) => Task.FromResult(storagePath);
+    public Task<string?> GetSignedUrlAsync(string? storagePath, CancellationToken cancellationToken = default) { LastRequestedStoragePath = storagePath; return Task.FromResult(storagePath); }
     public Task<string> ReplaceAsync(ThumbnailUpload upload, string? previousPath, CancellationToken cancellationToken = default) => Task.FromResult(string.Empty);
     public Task RemoveAsync(Guid householdId, Guid productId, string storagePath, CancellationToken cancellationToken = default) => Task.CompletedTask;
     public void Invalidate(string storagePath) { }

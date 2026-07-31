@@ -9,7 +9,7 @@ public enum HouseholdRole
 
 public sealed record Household(Guid Id, string Name);
 public sealed record HouseholdMembership(Household Household, HouseholdRole Role);
-public sealed record StorageLocation(Guid Id, Guid HouseholdId, string Name, string? Icon, int SortOrder, bool IsActive);
+public sealed record StorageLocation(Guid Id, Guid HouseholdId, string Name, string? Icon, string? Color, int SortOrder, bool IsActive);
 
 public interface IHouseholdService
 {

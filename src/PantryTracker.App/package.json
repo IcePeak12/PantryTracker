@@ -4,7 +4,8 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "build": "npm run build:css && npm run build:js",
+    "build": "npm run build:icons && npm run build:css && npm run build:js",
+    "build:icons": "node build/copy-food-icons.mjs",
     "build:css": "esbuild assets/styles/index.css --bundle --minify --outfile=wwwroot/assets/app.css",
     "build:js": "esbuild assets/js/app.js --bundle --minify --format=esm --outfile=wwwroot/js/app.bundle.js",
     "watch": "node build/watch.mjs",

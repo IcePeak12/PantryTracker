@@ -67,7 +67,15 @@ public sealed class BarcodeAndShoppingTests
     {
         var product = new CatalogProduct(Guid.NewGuid(), "Mouka", null, StockUnit.Kg, 1, null, null, true, 2, false, []);
         Assert.False(CatalogRules.CanChangeUnit(product, StockUnit.G));
-        Assert.False(CatalogRules.CanDeactivate(new(Guid.NewGuid(), "Spíž", null, 0, true, 1)));
+        Assert.False(CatalogRules.CanDeactivate(new(Guid.NewGuid(), "Spíž", null, null, 0, true, 1)));
+    }
+
+    [Fact]
+    public void CatalogColorPresets_AllowOnlyConfiguredValues()
+    {
+        Assert.Equal("teal", CatalogColorPresets.Normalize("teal"));
+        Assert.Null(CatalogColorPresets.Normalize(" "));
+        Assert.Throws<ArgumentException>(() => CatalogColorPresets.Normalize("#13c56b"));
     }
 
     [Fact]

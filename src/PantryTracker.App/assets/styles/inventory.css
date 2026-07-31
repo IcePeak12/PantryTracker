@@ -12,6 +12,8 @@
 .product-card__locations > span { min-width: 0; overflow-wrap: anywhere; }
 .product-thumb { width: 3.25rem; height: 3.25rem; object-fit: cover; background: var(--tblr-bg-surface-secondary); border-radius: var(--tblr-border-radius); }
 .product-thumb--fallback { font-weight: 700; color: var(--tblr-secondary); }
+.product-thumb--category { display: grid; place-items: center; }
+.product-thumb__category-icon { width: 1.75rem; height: 1.75rem; background-color: currentColor; mask: var(--food-icon) center / contain no-repeat; -webkit-mask: var(--food-icon) center / contain no-repeat; }
 .quantity-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
 .quantity-actions .btn { width: 100%; }
 .skeleton-line { min-height: 1rem; border-radius: .3rem; background: linear-gradient(90deg, #e9ecef 25%, #f8f9fa 50%, #e9ecef 75%); background-size: 200% 100%; animation: skeleton 1.2s infinite; }

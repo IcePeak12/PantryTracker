@@ -77,7 +77,17 @@ public sealed class ResilientInventoryCommandService(IInventoryCommandService re
     public async Task<InventoryChangeResult> ApplyAsync(InventoryChange change, CancellationToken cancellationToken = default)
     {
         if (!state.IsOnline) return await offline.EnqueueAsync(change, cancellationToken);
-        var result = await remote.ApplyAsync(change, cancellationToken);
+        InventoryChangeResult result;
+        try
+        {
+            result = await remote.ApplyAsync(change, cancellationToken);
+        }
+        catch (NetworkUnavailableException) when (state.IsOnline)
+        {
+            // apply_inventory_change is idempotent by ClientOperationId. A response can be
+            // lost after PostgreSQL commits the transaction, so retry it once to confirm it.
+            result = await remote.ApplyAsync(change, cancellationToken);
+        }
         realtime.SuppressLocalOperation(change.ClientOperationId);
         return result;
     }

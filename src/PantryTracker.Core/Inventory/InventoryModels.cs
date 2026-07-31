@@ -11,6 +11,8 @@ public sealed record InventoryProduct(
     Guid Id,
     string Name,
     string? Category,
+    string? CategoryIcon,
+    string? CategoryColor,
     StockUnit Unit,
     decimal MinimumQuantity,
     decimal TotalQuantity,

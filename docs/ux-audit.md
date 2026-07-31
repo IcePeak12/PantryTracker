@@ -14,6 +14,8 @@ Audit zachovává mobile-first návrh a nemění informační architekturu.
 | PWA update neměl uživatelský tok | stará verze mohla zůstat aktivní | banner, waiting worker, `SKIP_WAITING`, `clients.claim()` | Node PWA test |
 | Supabase API hrozilo zařazením do cache | možnost zastaralé auth/datové odpovědi | external a Auth/REST/Storage/Realtime jsou network-only | Node service-worker test |
 | Duplicitní Bootstrap obsah ve `wwwroot/lib` se publikoval vedle Tabler bundle | větší PWA artifact | vyloučení `wwwroot/lib/**` z publish content | Release publish a kontrola artifactu |
+| Kořen aplikace si po startu ponechal loading kontejner | mobilní horní lišta měla boční okraje a velkou mezeru nad sebou | loading třídy jsou jen ve fallback obsahu, lišta je full-width se safe-area | mobilní smoke |
+| Ikona kategorie a skladového místa se zadávala ručně | neplatný nebo neexistující název ikony byl snadný překlep | vizuální výběr všech Tabler Food outline ikon bez variant `-off` | build assetů a mobilní smoke |
 | Dlouhé názvy, stav, lokace a akce v jednom řádku | nečitelná a překrývající se karta na malém telefonu | víceřádková karta bez truncation, oddělené množství/stav/lokace, popsaná akční tlačítka a stabilní thumbnail | bUnit + mobilní ruční kontrola |
 
 Formátování používá `cs-CZ`, lokální zobrazení času, `0.###` bez zbytečných nul a jednotky `ks`, `kg`, `g`, `l`, `ml`. Databázové timestampy zůstávají UTC. Bundle po minifikaci má přibližně 526 kB CSS a 564 kB JS; AOT nebylo zapnuto bez měření.
