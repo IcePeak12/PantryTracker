@@ -24,6 +24,7 @@ jobs:
       - run: npm ci --prefix src/PantryTracker.App
       - run: npm run build --prefix src/PantryTracker.App
       - run: npm test --prefix src/PantryTracker.App
+      - run: node --test scripts/*.test.mjs
       - run: dotnet restore --locked-mode
       - run: dotnet format PantryTracker.slnx --verify-no-changes --no-restore
       - run: dotnet build PantryTracker.slnx -c Release --no-restore

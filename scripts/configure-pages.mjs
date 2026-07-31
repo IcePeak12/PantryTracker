@@ -1,4 +1,5 @@
 import { copyFile, readFile, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 
 const publishRoot = path.resolve(process.argv[2] ?? 'artifacts/publish/wwwroot');
@@ -19,6 +20,7 @@ if (!basePath.endsWith('/')) basePath = `${basePath}/`;
 const indexPath = path.join(publishRoot, 'index.html');
 const settingsPath = path.join(publishRoot, 'appsettings.json');
 const manifestPath = path.join(publishRoot, 'manifest.webmanifest');
+const serviceWorkerAssetsPath = path.join(publishRoot, 'service-worker-assets.js');
 const publishedIndex = await readFile(indexPath, 'utf8');
 if (publishedIndex.includes('#[.{fingerprint}]')) {
   throw new Error('Publikovaný index.html obsahuje nezpracovaný fingerprint. Spusťte dotnet publish bez --no-build.');
@@ -36,5 +38,24 @@ await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
 await copyFile(indexPath, path.join(publishRoot, '404.html'));
 await writeFile(path.join(publishRoot, '.nojekyll'), '', 'utf8');
 if (customDomain) await writeFile(path.join(publishRoot, 'CNAME'), `${customDomain}\n`, 'utf8');
+
+const serviceWorkerAssetsSource = await readFile(serviceWorkerAssetsPath, 'utf8');
+const assetsMatch = serviceWorkerAssetsSource.match(/^self\.assetsManifest\s*=\s*({[\s\S]*})\s*;\s*$/);
+if (!assetsMatch) throw new Error('service-worker-assets.js nemá očekávaný formát.');
+
+const assetsManifest = JSON.parse(assetsMatch[1]);
+for (const assetUrl of ['index.html', 'appsettings.json', 'manifest.webmanifest']) {
+  const asset = assetsManifest.assets.find(candidate => candidate.url === assetUrl);
+  if (!asset) continue;
+
+  const content = await readFile(path.join(publishRoot, assetUrl));
+  asset.hash = `sha256-${createHash('sha256').update(content).digest('base64')}`;
+}
+
+assetsManifest.version = createHash('sha256')
+  .update(JSON.stringify(assetsManifest.assets))
+  .digest('base64url')
+  .slice(0, 8);
+await writeFile(serviceWorkerAssetsPath, `self.assetsManifest = ${JSON.stringify(assetsManifest, null, 2)};\n`, 'utf8');
 
 console.log(`Pages artifact configured for base path ${basePath}.`);

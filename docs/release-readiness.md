@@ -4,7 +4,7 @@ Stav k 30. 7. 2026: aplikace je sestavitelná a dostupné automatické sady proc
 
 ## Ověřeno
 
-- Release build bez warningů; 74/74 .NET testů, 7/7 Node testů a 3/3 mobilní Playwright smoke testů.
+- Release build bez warningů; 74/74 .NET testů, 8/8 Node testů (včetně kontroly Pages/SRI) a 3/3 mobilní Playwright smoke testů.
 - `dotnet format --verify-no-changes`, npm audit 0 a NuGet vulnerability report 0.
 - auth restore/reentrantní navigace, role navigace v bUnit, Core inventory/barcode/shopping pravidla, realtime lifecycle, offline queue a PWA update.
 - žádný secret-like service key v tracked souborech ani zjevně v Git historii; žádný Supabase SDK call z Razor komponent.
@@ -31,6 +31,7 @@ Stav k 30. 7. 2026: aplikace je sestavitelná a dostupné automatické sady proc
 npm ci --prefix src/PantryTracker.App
 npm run build --prefix src/PantryTracker.App
 npm test --prefix src/PantryTracker.App
+node --test scripts/*.test.mjs
 dotnet restore PantryTracker.slnx --locked-mode
 dotnet format PantryTracker.slnx --verify-no-changes --no-restore
 dotnet build PantryTracker.slnx -c Release --no-restore

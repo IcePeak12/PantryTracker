@@ -58,7 +58,7 @@ V Settings → Pages zvolte Source „GitHub Actions“. Ověřte, že repositor
 
 ## 7. První deploy
 
-Push do `main` spustí `.github/workflows/deploy-pages.yml`: checkout, .NET 10.0.201, Node 24, `npm ci`, frontend testy, restore, format, Release build/test, Playwright, publish, konfiguraci base/SPA fallback a oficiální upload/deploy Pages artifactu. Publish záměrně neběží s `--no-build`, protože build targety .NET 10 nahrazují fingerprint placeholder v `index.html`; konfigurační skript deploy zastaví, pokud by placeholder zůstal nezpracovaný.
+Push do `main` spustí `.github/workflows/deploy-pages.yml`: checkout, .NET 10.0.201, Node 24, `npm ci`, frontend a Pages testy, restore, format, Release build/test, Playwright, publish, konfiguraci base/SPA fallback a oficiální upload/deploy Pages artifactu. Publish záměrně neběží s `--no-build`, protože build targety .NET 10 nahrazují fingerprint placeholder v `index.html`; konfigurační skript deploy zastaví, pokud by placeholder zůstal nezpracovaný. Po vložení produkční konfigurace přepočítá její SHA-256 hodnoty v service-worker manifestu a změní verzi PWA cache.
 
 PR a ostatní branche používají `.github/workflows/ci.yml`; při selhání nahrají TRX, trace, screenshot a Playwright report.
 
