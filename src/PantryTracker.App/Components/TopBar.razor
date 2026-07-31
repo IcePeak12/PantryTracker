@@ -61,6 +61,8 @@
         ? Authentication.CurrentUser?.Email ?? "Uživatel"
         : Authentication.CurrentUser.DisplayName;
 
+    protected override void OnInitialized() => Authentication.SessionChanged += AuthenticationChanged;
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender)
@@ -96,20 +98,22 @@
         theme = await module.InvokeAsync<string>("toggleTheme");
     }
 
+    private void AuthenticationChanged(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
+
     public async ValueTask DisposeAsync()
     {
-        if (module is null)
-        {
-            return;
-        }
+        Authentication.SessionChanged -= AuthenticationChanged;
 
-        try
+        if (module is not null)
         {
-            await module.DisposeAsync();
-        }
-        catch (JSDisconnectedException)
-        {
-            // Navigace nebo uzavření stránky může JS runtime odpojit před dispose komponenty.
+            try
+            {
+                await module.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+                // Navigace nebo uzavření stránky může JS runtime odpojit před dispose komponenty.
+            }
         }
     }
 }

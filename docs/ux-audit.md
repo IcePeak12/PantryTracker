@@ -21,7 +21,7 @@ Audit zachovává mobile-first návrh a nemění informační architekturu.
 | Sekce „Více“ byla prostý seznam bez hierarchie | nepůsobila jako součást zbytku rozhraní a rychlé volby nebyly snadno rozlišitelné | hero domácnosti a přístupné kartové akce s ikonami, popisem a zřetelným cílem | build a mobilní smoke |
 | Při přiřazení nového čárového kódu byla nabídka produktů omezena na první výsledky | existující produkt se mohl zdát nedostupný | načtení celého katalogu do selectu a lokální filtrování podle hledaného názvu | build a skenovací smoke |
 | Nový produkt vytvořený ze skenu nemohl dostat značku | informace o balení byla neúplná oproti přiřazení k existujícímu produktu | volitelné pole Značka v obou skenovacích formulářích | build a skenovací smoke |
-| Po obnovení stránky mohl údaj v uživatelském menu spadnout na obecné „Uživatel“ | přihlášený účet nebyl v hlavičce rozpoznatelný | e-mail se při obnově relace doplní i z JWT přístupového tokenu | build a autentizační testy |
+| Po obnovení stránky mohl údaj v uživatelském menu spadnout na obecné „Uživatel“ | přihlášený účet nebyl v hlavičce rozpoznatelný | e-mail se při obnově relace doplní i z JWT přístupového tokenu a hlavička reaguje na dokončení relace | build a autentizační testy |
 | Filtry míst a sekce administrace byly oddělené řady tlačítek | aktivní obsah neměl jasný vizuální kontext | společná karta se záložkami nahoře a obsahem aktivní sekce uvnitř | bUnit + mobilní smoke |
 | Dlouhé názvy, stav, lokace a akce v jednom řádku | nečitelná a překrývající se karta na malém telefonu | víceřádková karta bez truncation, oddělené množství/stav/lokace, popsaná akční tlačítka a stabilní thumbnail | bUnit + mobilní ruční kontrola |
 
