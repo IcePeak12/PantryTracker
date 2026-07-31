@@ -113,9 +113,8 @@
 
     private async Task StartAsync()
     {
-        if (started) await Scanner.StopAsync(disposal.Token);
         loading = true; scannerError = null; status = "Spouštím kameru…"; StateHasChanged();
-        try { scannerState = await Scanner.StartAsync("barcode-camera-preview", new BarcodeScannerOptions(), disposal.Token); started = true; status = "Připraveno ke skenování"; }
+        try { if (started) await Scanner.StopAsync(disposal.Token); scannerState = await Scanner.StartAsync("barcode-camera-preview", new BarcodeScannerOptions(), disposal.Token); started = true; status = "Připraveno ke skenování"; }
         catch (BarcodeScannerException exception) { started = false; scannerError = exception.Message; status = "Kamera není dostupná"; }
         catch (Exception exception) when (exception is not OperationCanceledException) { started = false; scannerError = "Skener se nepodařilo spustit."; }
         finally { loading = false; StateHasChanged(); }
@@ -127,9 +126,10 @@
     private async Task ProcessAsync(BarcodeScanResult result)
     {
         if (loading || unknownVisible || adjustmentVisible) return;
-        loading = true; flowError = null; lastResult = result; status = "Hledám produkt…"; await Scanner.PauseAsync(disposal.Token); StateHasChanged();
+        loading = true; flowError = null; lastResult = result; status = "Hledám produkt…"; StateHasChanged();
         try
         {
+            await PauseScannerAsync();
             var household = State.ActiveMembership?.Household.Id ?? throw new InvalidOperationException("Není vybraná domácnost.");
             selectedLookup = await Lookup.FindAsync(household, result.NormalizedText, true, disposal.Token);
             if (selectedLookup is not null)
@@ -172,17 +172,32 @@
     private async Task ContinueAfterCatalogMutationAsync() { if (State.ActiveMembership is null || lastResult is null) return; Inventory.Invalidate(State.ActiveMembership.Household.Id); State.RequestInventoryRefresh(Guid.Empty); selectedLookup = await Lookup.FindAsync(State.ActiveMembership.Household.Id, lastResult.NormalizedText, false, disposal.Token); if (selectedLookup is null) { flowError = "Uložený kód se nepodařilo znovu načíst."; return; } await OpenAdjustmentAsync(); }
     private Task OpenAdjustmentAsync() { unknownVisible = false; operationId = Guid.NewGuid(); adjustmentVisible = true; return Task.CompletedTask; }
     private void RetryManual() { unknownVisible = false; manualCode = lastResult?.NormalizedText ?? string.Empty; manualVisible = true; }
-    private async Task CancelUnknownAsync() { unknownVisible = false; lastResult = null; status = "Připraveno ke skenování"; await Scanner.ResumeAsync(disposal.Token); }
-    private async Task AdjustmentVisibilityChangedAsync(bool visible) { adjustmentVisible = visible; if (!visible) { selectedLookup = null; lastResult = null; if (!continueScanning) { await Scanner.StopAsync(disposal.Token); Navigation.NavigateTo(string.Empty); return; } status = "Připraveno ke skenování"; await Scanner.ResumeAsync(disposal.Token); } }
+    private async Task CancelUnknownAsync() { unknownVisible = false; lastResult = null; status = "Připraveno ke skenování"; await ResumeScannerAsync(); }
+    private async Task AdjustmentVisibilityChangedAsync(bool visible) { adjustmentVisible = visible; if (!visible) { selectedLookup = null; lastResult = null; if (!continueScanning) { await StopScannerAsync(); Navigation.NavigateTo(string.Empty); return; } status = "Připraveno ke skenování"; await ResumeScannerAsync(); } }
     private async Task AdjustmentCompletedAsync(InventoryChangeResult result) { if (selectedLookup is not null) Toasts.Success($"{selectedLookup.Product.Name}: nové množství {result.NewQuantity:0.###} {InventoryRules.FormatUnit(selectedLookup.Product.Unit)}."); }
     private async Task ScanAddedAsync(InventoryChangeResult result) { if (result.IsQueued || selectedLookup is null || State.ActiveMembership is null) return; var setting = await Preferences.GetValueAsync("pantry.shopping.complete-on-scan", disposal.Token); if (!string.Equals(setting, "false", StringComparison.OrdinalIgnoreCase)) await ShoppingList.CompleteForProductAsync(State.ActiveMembership.Household.Id, selectedLookup.Product.Id, disposal.Token); }
     private async Task ToggleTorchAsync() { torchEnabled = !torchEnabled; try { await Scanner.SetTorchAsync(torchEnabled, disposal.Token); } catch { torchEnabled = false; scannerError = "Svítilnu se nepodařilo přepnout."; } }
     private async Task CameraChangedAsync(ChangeEventArgs args) { var id = args.Value?.ToString(); if (!string.IsNullOrWhiteSpace(id)) scannerState = await Scanner.SwitchCameraAsync(id, disposal.Token); }
     private async Task ContinueScanningChangedAsync(ChangeEventArgs args) { continueScanning = args.Value is true || string.Equals(args.Value?.ToString(), "true", StringComparison.OrdinalIgnoreCase); await Preferences.SetValueAsync("pantry.scan.continue", continueScanning ? "true" : "false", disposal.Token); }
-    private async Task CloseAsync() { await Scanner.StopAsync(disposal.Token); Navigation.NavigateTo(string.Empty); }
+    private async Task CloseAsync() { await StopScannerAsync(); Navigation.NavigateTo(string.Empty); }
+    private async Task PauseScannerAsync()
+    {
+        try { await Scanner.PauseAsync(disposal.Token); }
+        catch (Exception exception) when (exception is JSException or BarcodeScannerException or ObjectDisposedException) { scannerError = "Kamera se nepodařila pozastavit, ale v práci můžete pokračovat."; }
+    }
+    private async Task ResumeScannerAsync()
+    {
+        try { await Scanner.ResumeAsync(disposal.Token); }
+        catch (Exception exception) when (exception is JSException or BarcodeScannerException or ObjectDisposedException) { scannerError = "Kameru se nepodařilo znovu spustit. Zkuste stránku načíst znovu."; status = "Kamera není dostupná"; }
+    }
+    private async Task StopScannerAsync()
+    {
+        try { await Scanner.StopAsync(disposal.Token); }
+        catch (Exception exception) when (exception is JSException or BarcodeScannerException or ObjectDisposedException) { scannerError = null; }
+    }
     private static string FormatLabel(BarcodeFormat format) => BarcodeRules.ToDatabaseValue(format);
 
-    public async ValueTask DisposeAsync() { if (disposed) return; disposed = true; Scanner.Detected -= ScannerDetected; disposal.Cancel(); try { await Scanner.StopAsync(); } catch (JSDisconnectedException) { } await Scanner.DisposeAsync(); disposal.Dispose(); }
+    public async ValueTask DisposeAsync() { if (disposed) return; disposed = true; Scanner.Detected -= ScannerDetected; disposal.Cancel(); try { await Scanner.StopAsync(); } catch (Exception exception) when (exception is JSException or JSDisconnectedException or BarcodeScannerException or ObjectDisposedException) { scannerError = null; } try { await Scanner.DisposeAsync(); } catch (Exception exception) when (exception is JSException or JSDisconnectedException or ObjectDisposedException) { scannerError = null; } disposal.Dispose(); }
     private enum UnknownMode { Choice, Attach, Create }
     private sealed class AttachForm { public Guid ProductId { get; set; } public decimal PackageQuantity { get; set; } = 1; public string? Brand { get; set; } }
     private sealed class CreateForm { public string Name { get; set; } = string.Empty; public StockUnit Unit { get; set; } = StockUnit.Piece; public decimal PackageQuantity { get; set; } = 1; public string? Brand { get; set; } public Guid LocationId { get; set; } public decimal? MinimumQuantity { get; set; } }

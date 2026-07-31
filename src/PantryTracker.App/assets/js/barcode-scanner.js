@@ -48,7 +48,7 @@ export function createBarcodeScanner(dotnet) {
     generation++;
     const current = controls;
     controls = undefined;
-    if (current) await current.stop();
+    if (current) await Promise.resolve(current.stop()).catch(() => undefined);
     const stream = videoElement?.srcObject;
     if (stream?.getTracks) stream.getTracks().forEach(track => track.stop());
     if (videoElement) { videoElement.pause(); videoElement.srcObject = null; }
