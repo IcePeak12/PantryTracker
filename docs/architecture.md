@@ -24,7 +24,7 @@ Supabase adapter ukládá dvojici access/refresh token do izolovaného JS modulu
 
 ## Stav aplikace
 
-`AppState` neobsahuje databázovou logiku. Drží aktivní členství, roli, online stav a refresh události. Načítání domácností provádí `HouseholdBootstrapper`. Volba domácnosti a filtr místa se persistují lokálně. Scanner vždy pozastaví decode před lookupem nebo dialogem; skladová RPC zůstává jedinou autoritou pro výsledné množství.
+`AppState` neobsahuje databázovou logiku. Drží aktivní členství, roli, online stav a refresh události. Načítání domácností provádí `HouseholdBootstrapper`; inventář po dokončení souběžného bootstrapu automaticky naváže načtením aktivní domácnosti a při jejím přepnutí zahodí zastaralý request. Volba domácnosti a filtr místa se persistují lokálně. Scanner vždy pozastaví decode před lookupem nebo dialogem; skladová RPC zůstává jedinou autoritou pro výsledné množství.
 
 ## Realtime a offline
 

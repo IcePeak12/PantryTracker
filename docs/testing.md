@@ -30,4 +30,5 @@ Databázové testy vyžadují Supabase CLI a Docker. Pokud nejsou dostupné oba,
 9. Nahrát velkou fotografii produktu v JPEG i mobilním HEIC/HEIF a ověřit čtvercový stabilní thumbnail bez uploadu původního souboru.
 10. Na druhém zařízení změnit stejný produkt a ověřit cílený realtime refresh bez dvojího toastu.
 11. Na chráněné route provést refresh a ověřit, že zůstane přihlášená; v dialogu zásoby zároveň zkontrolovat okamžitě vyplněné výchozí místo.
+12. Otevřít přehled při pomalejším načítání domácnosti a ověřit, že skeleton po dokončení automaticky zmizí bez ručního refresh tlačítka.
 11. Přepnout první zařízení offline, přidat a odebrat zásobu, obnovit stránku, zkontrolovat frontu a po připojení její idempotentní odeslání.

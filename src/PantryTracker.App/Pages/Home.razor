@@ -91,9 +91,13 @@ else
     private AdjustmentMode adjustmentMode;
     private CancellationTokenSource? loadCancellation;
     private CancellationTokenSource? searchCancellation;
+    private Guid? initializedHouseholdId;
+    private Guid? initializingHouseholdId;
+    private int loadVersion;
 
     protected override async Task OnInitializedAsync()
     {
+        State.Changed += HandleStateChanged;
         State.InventoryRefreshRequested += HandleRefreshRequested;
         await InitializeAsync();
     }
@@ -103,29 +107,62 @@ else
         if (State.ActiveMembership is null && !State.IsLoading) await Bootstrapper.LoadAsync();
         if (State.ActiveMembership is null)
         {
-            loading = false;
-            if (State.Error is null && !State.IsLoading) Navigation.NavigateTo("onboarding");
+            if (!State.IsLoading) loading = false;
+            if (State.Error is null && !State.IsLoading && State.Memberships.Count == 0) Navigation.NavigateTo("onboarding");
             return;
         }
-        var stored = await Storage.GetValueAsync($"pantry.location.{State.ActiveMembership.Household.Id:D}");
-        selectedLocation = Guid.TryParse(stored, out var id) ? id : null;
-        await LoadAsync(false);
+        await InitializeActiveHouseholdAsync();
+        StateHasChanged();
+    }
+
+    private async Task InitializeActiveHouseholdAsync()
+    {
+        var membership = State.ActiveMembership;
+        if (membership is null)
+        {
+            if (!State.IsLoading) loading = false;
+            StateHasChanged();
+            return;
+        }
+
+        var householdId = membership.Household.Id;
+        if (initializedHouseholdId == householdId || initializingHouseholdId == householdId) return;
+        initializingHouseholdId = householdId;
+        snapshot = null;
+        loading = true;
+        try
+        {
+            var stored = await Storage.GetValueAsync($"pantry.location.{householdId:D}");
+            if (State.ActiveMembership?.Household.Id != householdId) return;
+            selectedLocation = Guid.TryParse(stored, out var id) ? id : null;
+            await LoadAsync(false);
+            if (State.ActiveMembership?.Household.Id == householdId) initializedHouseholdId = householdId;
+        }
+        finally
+        {
+            if (initializingHouseholdId == householdId) initializingHouseholdId = null;
+        }
     }
 
     private async Task LoadAsync(bool force)
     {
-        if (State.ActiveMembership is null) return;
+        var membership = State.ActiveMembership;
+        if (membership is null) return;
+        var householdId = membership.Household.Id;
+        var requestVersion = ++loadVersion;
         loadCancellation?.Cancel(); loadCancellation?.Dispose(); loadCancellation = new CancellationTokenSource();
         loading = true;
         try
         {
-            snapshot = await Inventory.GetInventoryAsync(State.ActiveMembership.Household.Id, force, loadCancellation.Token);
+            var loadedSnapshot = await Inventory.GetInventoryAsync(householdId, force, loadCancellation.Token);
+            if (requestVersion != loadVersion || State.ActiveMembership?.Household.Id != householdId) return;
+            snapshot = loadedSnapshot;
             if (selectedLocation is not null && snapshot.Locations.All(location => location.Id != selectedLocation)) selectedLocation = null;
             ApplyFilters();
         }
         catch (OperationCanceledException) { }
-        catch (Exception) { snapshot = null; }
-        finally { loading = false; }
+        catch (Exception) { if (requestVersion == loadVersion) snapshot = null; }
+        finally { if (requestVersion == loadVersion) loading = false; }
     }
 
     private Task RefreshAsync() => LoadAsync(true);
@@ -147,9 +184,30 @@ else
     private void ClearFilters() { search = string.Empty; filter = InventoryFilter.All; selectedLocation = null; ApplyFilters(); }
     private void OpenAdjustment(InventoryProduct product, AdjustmentMode mode) { selectedProduct = product; adjustmentMode = mode; sheetVisible = true; }
     private async Task HandleAdjustmentCompletedAsync(InventoryChangeResult result) { _ = result; await LoadAsync(true); }
+    private void HandleStateChanged(object? sender, EventArgs eventArgs)
+        => _ = InvokeAsync(HandleStateChangedAsync);
+
+    private async Task HandleStateChangedAsync()
+    {
+        if (State.IsLoading)
+        {
+            StateHasChanged();
+            return;
+        }
+        if (State.ActiveMembership is null)
+        {
+            loading = false;
+            if (State.Error is null && State.Memberships.Count == 0) Navigation.NavigateTo("onboarding");
+            StateHasChanged();
+            return;
+        }
+        await InitializeActiveHouseholdAsync();
+        StateHasChanged();
+    }
     private void HandleRefreshRequested(object? sender, Guid productId) { _ = productId; _ = InvokeAsync(() => LoadAsync(true)); }
     public void Dispose()
     {
+        State.Changed -= HandleStateChanged;
         State.InventoryRefreshRequested -= HandleRefreshRequested;
         loadCancellation?.Cancel(); loadCancellation?.Dispose(); searchCancellation?.Cancel(); searchCancellation?.Dispose();
     }

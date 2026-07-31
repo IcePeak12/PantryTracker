@@ -62,7 +62,10 @@ public sealed class ComponentTests
         context.Services.AddSingleton<IProductThumbnailService>(new FakeThumbnailService());
         var product = InventoryRulesTests.Product("Rýže", 3, [new(Guid.NewGuid(), "Spíž", 2), new(Guid.NewGuid(), "Sklep", 1)]);
         var cut = context.Render<ProductCard>(parameters => parameters.Add(item => item.Product, product));
-        Assert.Contains("Spíž 2", cut.Markup, StringComparison.Ordinal);
+        Assert.Contains("Spíž 2", cut.Find(".product-card__locations").TextContent, StringComparison.Ordinal);
+        Assert.DoesNotContain("text-truncate", cut.Markup, StringComparison.Ordinal);
+        Assert.Contains("Skladem", cut.Markup, StringComparison.Ordinal);
+        Assert.Equal(2, cut.FindAll(".quantity-actions .btn").Count);
         Assert.NotNull(cut.Find("button[aria-label='Přidat Rýže']"));
         Assert.NotNull(cut.Find("button[aria-label='Odebrat Rýže']"));
     }
@@ -174,6 +177,36 @@ public sealed class ComponentTests
         context.Services.AddSingleton<HouseholdBootstrapper>();
         var cut = context.Render<Home>();
         Assert.Contains("zatím nemá žádné produkty", cut.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Home_LoadsAutomaticallyWhenConcurrentHouseholdBootstrapFinishes()
+    {
+        using var context = new BunitContext();
+        var state = new AppState();
+        state.StartLoading();
+        var membership = HouseholdSelectionTests.Membership("Domov", HouseholdRole.Owner);
+        var activeStore = new FakeActiveHouseholdStore { Value = membership.Household.Id };
+        var inventory = new EmptyInventoryQuery();
+        context.Services.AddSingleton(state);
+        context.Services.AddSingleton<ILocalPreferenceStore>(new FakePreferences());
+        context.Services.AddSingleton<IInventoryQueryService>(inventory);
+        context.Services.AddSingleton<IInventoryCommandService>(new FakeInventoryCommand());
+        context.Services.AddSingleton(new ToastService());
+        context.Services.AddSingleton<IHouseholdService>(new EmptyHouseholdService());
+        context.Services.AddSingleton<IActiveHouseholdStore>(activeStore);
+        context.Services.AddSingleton(new HouseholdSelectionService(activeStore));
+        context.Services.AddSingleton<HouseholdBootstrapper>();
+        var cut = context.Render<Home>();
+
+        await cut.InvokeAsync(() => state.SetMemberships([membership], membership));
+        Assert.Equal(1, inventory.Calls);
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains("zatím nemá žádné produkty", cut.Markup, StringComparison.Ordinal);
+            Assert.Equal(1, inventory.Calls);
+        });
     }
 
     [Fact]
@@ -304,8 +337,10 @@ internal sealed class FakeInventoryCommand : IInventoryCommandService
 
 internal sealed class EmptyInventoryQuery : IInventoryQueryService
 {
+    public int Calls { get; private set; }
     public Task<InventorySnapshot> GetInventoryAsync(Guid householdId, bool forceRefresh = false, CancellationToken cancellationToken = default) =>
-        Task.FromResult(new InventorySnapshot([], [], DateTimeOffset.UtcNow));
+        Task.FromResult(CreateSnapshot());
+    private InventorySnapshot CreateSnapshot() { Calls++; return new([], [], DateTimeOffset.UtcNow); }
     public Task<PantryTracker.Core.Inventory.ProductDetail?> GetProductDetailAsync(Guid householdId, Guid productId, CancellationToken cancellationToken = default) => Task.FromResult<PantryTracker.Core.Inventory.ProductDetail?>(null);
     public void Invalidate(Guid householdId, Guid? productId = null) { }
 }

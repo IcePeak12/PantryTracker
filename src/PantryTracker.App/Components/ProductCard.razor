@@ -1,18 +1,31 @@
 @inject NavigationManager Navigation
 
-<article class="card product-card p-2" aria-labelledby="product-@Product.Id">
-    <ProductThumbnail StoragePath="Product.ThumbnailUrl" ProductName="Product.Name" Category="Product.Category" />
-    <button class="btn btn-link text-start text-body text-decoration-none p-0 overflow-hidden" @onclick="OpenDetail">
-        <strong id="product-@Product.Id" class="d-block text-truncate">@Product.Name</strong>
-        <small class="text-secondary d-block text-truncate">@(Product.Category ?? "Bez kategorie")</small>
-        <span class="fw-bold">@Product.QuantityAt(SelectedLocationId).ToString("0.###") @InventoryRules.FormatUnit(Product.Unit)</span>
-        @if (Product.Locations.Count > 1 && SelectedLocationId is null) { <small class="text-secondary d-block">@string.Join(" · ", Product.Locations.Select(location => $"{location.LocationName} {location.Quantity:0.###}"))</small> }
+<article class="card product-card" aria-labelledby="product-@Product.Id">
+    <div class="product-card__header">
+        <ProductThumbnail StoragePath="Product.ThumbnailUrl" ProductName="Product.Name" Category="Product.Category" />
+        <button class="btn btn-link product-card__detail text-body text-decoration-none" @onclick="OpenDetail">
+            <strong id="product-@Product.Id" class="product-card__name">@Product.Name</strong>
+            <small class="text-secondary">@(Product.Category ?? "Bez kategorie")</small>
+        </button>
+    </div>
+    <div class="product-card__stock">
+        <span><strong class="product-card__quantity">@Product.QuantityAt(SelectedLocationId).ToString("0.###")</strong> @InventoryRules.FormatUnit(Product.Unit)</span>
         @if (Status is StockStatus.LowStock) { <span class="badge bg-orange-lt">Dochází</span> }
         else if (Status is StockStatus.OutOfStock) { <span class="badge bg-red-lt">Není skladem</span> }
-    </button>
+        else { <span class="badge bg-green-lt">Skladem</span> }
+    </div>
+    @if (Product.Locations.Count > 1 && SelectedLocationId is null)
+    {
+        <div class="product-card__locations" aria-label="Množství podle skladových míst">
+            @foreach (var location in Product.Locations)
+            {
+                <span><span class="text-secondary">@location.LocationName</span> <strong>@location.Quantity.ToString("0.###")</strong></span>
+            }
+        </div>
+    }
     <div class="quantity-actions">
-        <button class="btn btn-outline-secondary touch-target" @onclick="OnRemove" aria-label="Odebrat @Product.Name">−</button>
-        <button class="btn btn-primary touch-target" @onclick="OnAdd" aria-label="Přidat @Product.Name">+</button>
+        <button class="btn btn-outline-secondary touch-target" @onclick="OnRemove" aria-label="Odebrat @Product.Name"><span aria-hidden="true">−</span> Odebrat</button>
+        <button class="btn btn-primary touch-target" @onclick="OnAdd" aria-label="Přidat @Product.Name"><span aria-hidden="true">+</span> Přidat</button>
     </div>
 </article>
 
