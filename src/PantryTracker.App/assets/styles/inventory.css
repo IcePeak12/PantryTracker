@@ -9,7 +9,7 @@
 .product-card__stock { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding-top: .65rem; border-top: 1px solid var(--tblr-border-color); }
 .product-card__quantity { font-size: 1.35rem; line-height: 1; }
 .product-card__locations { display: flex; flex-wrap: wrap; gap: .35rem 1rem; font-size: .8125rem; }
-.product-card__locations > span { min-width: 0; }
+.product-card__locations > span { min-width: 0; overflow-wrap: anywhere; }
 .product-thumb { width: 3.25rem; height: 3.25rem; object-fit: cover; background: var(--tblr-bg-surface-secondary); border-radius: var(--tblr-border-radius); }
 .product-thumb--fallback { font-weight: 700; color: var(--tblr-secondary); }
 .quantity-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }

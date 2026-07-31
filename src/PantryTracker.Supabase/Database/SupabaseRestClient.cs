@@ -52,7 +52,9 @@ public sealed class SupabaseRestClient(
                 using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
                 if (response.IsSuccessStatusCode)
                 {
-                    return await response.Content.ReadFromJsonAsync<T>(JsonOptions, cancellationToken);
+                    if (response.StatusCode == HttpStatusCode.NoContent) return default;
+                    var payload = await response.Content.ReadAsStringAsync(cancellationToken);
+                    return string.IsNullOrWhiteSpace(payload) ? default : JsonSerializer.Deserialize<T>(payload, JsonOptions);
                 }
 
                 var error = await response.Content.ReadAsStringAsync(cancellationToken);

@@ -4,7 +4,7 @@ Stav k 30. 7. 2026: aplikace je sestavitelná a dostupné automatické sady proc
 
 ## Ověřeno
 
-- Release build bez warningů; 77/77 .NET testů, 9/9 Node testů (včetně zpracování mobilních obrázků a kontroly Pages/SRI) a 3/3 mobilní Playwright smoke testů.
+- Release build bez warningů; 78/78 .NET testů, 9/9 Node testů (včetně zpracování mobilních obrázků a kontroly Pages/SRI) a 3/3 mobilní Playwright smoke testů.
 - `dotnet format --verify-no-changes`, npm audit 0 a NuGet vulnerability report 0.
 - auth restore/reentrantní navigace, role navigace v bUnit, Core inventory/barcode/shopping pravidla, realtime lifecycle, offline queue a PWA update.
 - žádný secret-like service key v tracked souborech ani zjevně v Git historii; žádný Supabase SDK call z Razor komponent.

@@ -20,7 +20,7 @@ ZXing a práce s canvasem jsou izolované v ES modulech. Razor stránka použív
 
 ## Autentizace
 
-Supabase adapter ukládá dvojici access/refresh token do izolovaného JS modulu, obnovuje session před vyhodnocením chráněné route a automatické obnovení deleguje SDK. Provider zveřejní jediný probíhající restore task ještě před zpracováním synchronní session notifikace, takže refresh chráněné route nevytvoří přechodný anonymní stav. Token se neposílá do logu. REST klient přidává bearer token centralizovaně, bezpečný GET opakuje jednou při přechodné chybě; zápisové RPC automaticky neopakuje.
+Supabase adapter ukládá dvojici access/refresh token do izolovaného JS modulu, obnovuje session před vyhodnocením chráněné route a automatické obnovení deleguje SDK. Provider zveřejní jediný probíhající restore task ještě před zpracováním synchronní session notifikace, takže refresh chráněné route nevytvoří přechodný anonymní stav. Token se neposílá do logu. REST klient přidává bearer token centralizovaně, bezpečný GET opakuje jednou při přechodné chybě a úspěšné void RPC přijímá i jako `204` nebo prázdné tělo; zápisové RPC automaticky neopakuje.
 
 ## Stav aplikace
 

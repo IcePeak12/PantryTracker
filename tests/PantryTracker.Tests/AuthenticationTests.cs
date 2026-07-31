@@ -115,6 +115,22 @@ public sealed class AuthenticationTests
     public void Timeout_IsMappedToRetryableNetworkError() =>
         Assert.IsType<NetworkUnavailableException>(SupabaseRestClient.MapDatabaseError(HttpStatusCode.GatewayTimeout, "timeout"));
 
+    [Fact]
+    public async Task RestClient_AcceptsSuccessfulRpcWithoutResponseBody()
+    {
+        using var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.NoContent));
+        using var http = new HttpClient(handler);
+        var configuration = new SupabaseConfiguration { Url = "https://example.supabase.co", PublishableKey = "sb_publishable_example" };
+        var client = new global::Supabase.Client(configuration.Url, configuration.PublishableKey);
+        var rest = new SupabaseRestClient(http, client, configuration);
+
+        var result = await rest.RpcAsync<object>("set_product_thumbnail_path", new { });
+
+        Assert.Null(result);
+        Assert.Equal(HttpMethod.Post, handler.LastRequest?.Method);
+        Assert.EndsWith("/rest/v1/rpc/set_product_thumbnail_path", handler.LastRequest?.RequestUri?.AbsolutePath, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData(null, "")]
     [InlineData("/", "")]
@@ -141,6 +157,17 @@ internal sealed class TestNavigationManager : NavigationManager
 {
     public TestNavigationManager(string baseUri, string uri) => Initialize(baseUri, uri);
     protected override void NavigateToCore(string uri, NavigationOptions options) => throw new NotSupportedException();
+}
+
+internal sealed class StubHttpMessageHandler(Func<HttpRequestMessage, HttpResponseMessage> responseFactory) : HttpMessageHandler
+{
+    public HttpRequestMessage? LastRequest { get; private set; }
+
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        LastRequest = request;
+        return Task.FromResult(responseFactory(request));
+    }
 }
 
 internal sealed class FakeAuthenticationService : IAuthenticationService, IDisposable
