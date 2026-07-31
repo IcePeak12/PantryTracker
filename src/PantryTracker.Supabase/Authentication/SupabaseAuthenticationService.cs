@@ -1,3 +1,5 @@
+using System.Text;
+using System.Text.Json;
 using PantryTracker.Core.Authentication;
 using PantryTracker.Core.Common;
 using PantryTracker.Supabase.Configuration;
@@ -170,7 +172,9 @@ public sealed class SupabaseAuthenticationService(
         {
             return AuthenticationResult.Failure("Supabase vrátil neplatný identifikátor uživatele.");
         }
-        CurrentUser = new ApplicationUser(userId, session.User.Email ?? string.Empty, session.User.Email?.Split('@')[0] ?? "Uživatel");
+        var email = session.User.Email ?? EmailFromAccessToken(session.AccessToken) ?? string.Empty;
+        var displayName = string.IsNullOrWhiteSpace(email) ? "Uživatel" : email.Split('@')[0];
+        CurrentUser = new ApplicationUser(userId, email, displayName);
         await sessionStore.SaveAsync(new PersistedSession(session.AccessToken, session.RefreshToken), cancellationToken);
         SessionChanged?.Invoke(this, EventArgs.Empty);
         return AuthenticationResult.Success(CurrentUser);
@@ -200,6 +204,29 @@ public sealed class SupabaseAuthenticationService(
             return exception.Message;
         }
         return "Operaci se nepodařilo dokončit. Zkuste to prosím znovu.";
+    }
+
+    private static string? EmailFromAccessToken(string accessToken)
+    {
+        var parts = accessToken.Split('.');
+        if (parts.Length < 2)
+        {
+            return null;
+        }
+
+        var payload = parts[1].Replace('-', '+').Replace('_', '/');
+        payload = payload.PadRight(payload.Length + (4 - payload.Length % 4) % 4, '=');
+        try
+        {
+            using var document = JsonDocument.Parse(Convert.FromBase64String(payload));
+            return document.RootElement.TryGetProperty("email", out var email) && email.ValueKind == JsonValueKind.String
+                ? email.GetString()
+                : null;
+        }
+        catch (Exception exception) when (exception is FormatException or JsonException)
+        {
+            return null;
+        }
     }
 
     public void Dispose() => initializationLock.Dispose();
