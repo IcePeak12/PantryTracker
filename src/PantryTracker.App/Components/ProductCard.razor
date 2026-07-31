@@ -22,5 +22,5 @@
     [Parameter] public EventCallback OnAdd { get; set; }
     [Parameter] public EventCallback OnRemove { get; set; }
     private StockStatus Status => InventoryRules.GetStatus(Product.QuantityAt(SelectedLocationId), Product.MinimumQuantity);
-    private void OpenDetail() => Navigation.NavigateTo($"/products/{Product.Id:D}");
+    private void OpenDetail() => Navigation.NavigateTo($"products/{Product.Id:D}");
 }

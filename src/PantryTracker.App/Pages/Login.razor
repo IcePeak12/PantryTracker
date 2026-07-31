@@ -17,7 +17,7 @@
                 <ValidationMessage For="@(() => model.Email)" />
             </div>
             <div class="mb-2">
-                <div class="d-flex justify-content-between"><label class="form-label" for="login-password">Heslo</label><a href="/forgot-password">Zapomenuté heslo?</a></div>
+                <div class="d-flex justify-content-between"><label class="form-label" for="login-password">Heslo</label><a href="forgot-password">Zapomenuté heslo?</a></div>
                 <InputText id="login-password" class="form-control" type="password" autocomplete="current-password" @bind-Value="model.Password" />
                 <ValidationMessage For="@(() => model.Password)" />
             </div>
@@ -28,7 +28,7 @@
         </EditForm>
     </div>
 </section>
-<p class="text-center text-secondary mt-3">Nemáte účet? <a href="/register">Zaregistrovat se</a></p>
+<p class="text-center text-secondary mt-3">Nemáte účet? <a href="register">Zaregistrovat se</a></p>
 
 @code {
     [SupplyParameterFromQuery(Name = "returnUrl")] public string? ReturnUrl { get; set; }
@@ -51,7 +51,7 @@
         else error = result.Error;
     }
 
-    private string SafeReturnUrl() => !string.IsNullOrWhiteSpace(ReturnUrl) && ReturnUrl.StartsWith('/') && !ReturnUrl.StartsWith("//", StringComparison.Ordinal) ? ReturnUrl : "/";
+    private string SafeReturnUrl() => BasePathNavigation.SafeRelativeReturnUrl(ReturnUrl);
 
     private sealed class LoginModel
     {

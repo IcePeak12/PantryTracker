@@ -3,7 +3,7 @@
 @inject AppState State
 <PageTitle>Více – PantryTracker</PageTitle>
 <h1>Více</h1><div class="list-group">
-    @if (State.ActiveMembership?.Role is HouseholdRole.Owner or HouseholdRole.Admin) { <a class="list-group-item list-group-item-action" href="/admin">Administrace</a> }
-    <a class="list-group-item list-group-item-action" href="/shopping">Nákup</a>
-    <a class="list-group-item list-group-item-action" href="/offline">Offline změny</a>
+    @if (State.ActiveMembership?.Role is HouseholdRole.Owner or HouseholdRole.Admin) { <a class="list-group-item list-group-item-action" href="admin">Administrace</a> }
+    <a class="list-group-item list-group-item-action" href="shopping">Nákup</a>
+    <a class="list-group-item list-group-item-action" href="offline">Offline změny</a>
 </div>

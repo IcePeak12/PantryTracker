@@ -104,7 +104,7 @@ else
         if (State.ActiveMembership is null)
         {
             loading = false;
-            if (State.Error is null && !State.IsLoading) Navigation.NavigateTo("/onboarding");
+            if (State.Error is null && !State.IsLoading) Navigation.NavigateTo("onboarding");
             return;
         }
         var stored = await Storage.GetValueAsync($"pantry.location.{State.ActiveMembership.Household.Id:D}");

@@ -4,12 +4,12 @@
     <div class="container-fluid flex-column align-items-stretch">
         <div class="navbar-brand navbar-brand-autodark py-3">PantryTracker</div>
         <nav class="navbar-nav">
-            <NavLink class="nav-link" href="/" Match="NavLinkMatch.All">⌂ <span class="ms-2">Přehled</span></NavLink>
-            <NavLink class="nav-link" href="/scan">▣ <span class="ms-2">Skenovat</span></NavLink>
-            <NavLink class="nav-link" href="/shopping">✓ <span class="ms-2">Nákup</span></NavLink>
+            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">⌂ <span class="ms-2">Přehled</span></NavLink>
+            <NavLink class="nav-link" href="scan">▣ <span class="ms-2">Skenovat</span></NavLink>
+            <NavLink class="nav-link" href="shopping">✓ <span class="ms-2">Nákup</span></NavLink>
             @if (State.ActiveMembership?.Role is HouseholdRole.Owner or HouseholdRole.Admin)
             {
-                <NavLink class="nav-link" href="/admin">⚙ <span class="ms-2">Administrace</span></NavLink>
+                <NavLink class="nav-link" href="admin">⚙ <span class="ms-2">Administrace</span></NavLink>
             }
         </nav>
     </div>

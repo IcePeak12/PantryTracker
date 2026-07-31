@@ -69,10 +69,11 @@ Na výsledné HTTPS URL ověřte:
 1. manifest vrací 200 a aplikaci lze nainstalovat;
 2. service worker má scope pod správným base path a offline reload zobrazí shell;
 3. přímé otevření a refresh `/repository/admin` skončí v Blazor routeru přes `404.html`;
-4. update zobrazí banner a po potvrzení načte novou verzi;
-5. Auth callbacky se vracejí na správnou route;
-6. REST/Auth/Storage/Realtime odpovědi nejsou v Cache Storage;
-7. cizí household a přímý REST zápis odmítne RLS/RPC.
+4. nepřihlášený přístup skončí na `/repository/login?returnUrl=…`, nikoli na kořenovém `/login`;
+5. update zobrazí banner a po potvrzení načte novou verzi;
+6. Auth callbacky se vracejí na správnou route;
+7. REST/Auth/Storage/Realtime odpovědi nejsou v Cache Storage;
+8. cizí household a přímý REST zápis odmítne RLS/RPC.
 
 ## 9. Rollback
 

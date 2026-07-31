@@ -39,7 +39,7 @@
         {
             var membership = State.Memberships.First(item => item.Household.Id == id);
             await Bootstrapper.SelectAsync(membership);
-            Navigation.NavigateTo("/", forceLoad: false);
+            Navigation.NavigateTo(string.Empty, forceLoad: false);
         }
     }
 
@@ -47,6 +47,6 @@
     {
         await Authentication.SignOutAsync();
         State.Clear();
-        Navigation.NavigateTo("/login", replace: true);
+        Navigation.NavigateTo("login", replace: true);
     }
 }

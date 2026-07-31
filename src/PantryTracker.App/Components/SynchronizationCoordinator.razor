@@ -10,7 +10,7 @@
 }
 @if (Offline.State.Pending + Offline.State.Failed > 0)
 {
-    <a class="sync-queue badge @(Offline.State.Failed > 0 ? "bg-red-lt" : "bg-blue-lt")" href="/offline" role="status">Čeká: @Offline.State.Pending · Chyby: @Offline.State.Failed</a>
+    <a class="sync-queue badge @(Offline.State.Failed > 0 ? "bg-red-lt" : "bg-blue-lt")" href="offline" role="status">Čeká: @Offline.State.Pending · Chyby: @Offline.State.Failed</a>
 }
 
 @code {

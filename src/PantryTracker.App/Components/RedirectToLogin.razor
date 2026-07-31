@@ -3,8 +3,7 @@
 @code {
     protected override void OnInitialized()
     {
-        var relative = Navigation.ToBaseRelativePath(Navigation.Uri);
-        var returnUrl = string.IsNullOrEmpty(relative) ? "/" : "/" + relative;
-        Navigation.NavigateTo($"/login?returnUrl={Uri.EscapeDataString(returnUrl)}", replace: true);
+        var returnUrl = BasePathNavigation.CurrentRelativeRoute(Navigation);
+        Navigation.NavigateTo($"login?returnUrl={Uri.EscapeDataString(returnUrl)}", replace: true);
     }
 }

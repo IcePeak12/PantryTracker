@@ -20,7 +20,7 @@
 
 @code {
     private readonly OnboardingModel model = new(); private bool submitting; private string? error;
-    protected override void OnInitialized() { if (State.Memberships.Count > 0) Navigation.NavigateTo("/"); }
+    protected override void OnInitialized() { if (State.Memberships.Count > 0) Navigation.NavigateTo(string.Empty); }
     private async Task SubmitAsync()
     {
         if (submitting) return; submitting = true; error = null;
@@ -29,7 +29,7 @@
             var membership = await Households.CreateWithDefaultsAsync(model.Name);
             await Store.SetAsync(membership.Household.Id);
             State.SetMemberships([membership], membership);
-            Navigation.NavigateTo("/", replace: true);
+            Navigation.NavigateTo(string.Empty, replace: true);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

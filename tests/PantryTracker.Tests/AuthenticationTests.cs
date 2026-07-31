@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.AspNetCore.Components;
 using PantryTracker.App.Services;
 using PantryTracker.Core.Authentication;
 using PantryTracker.Core.Common;
@@ -92,6 +93,33 @@ public sealed class AuthenticationTests
     [Fact]
     public void Timeout_IsMappedToRetryableNetworkError() =>
         Assert.IsType<NetworkUnavailableException>(SupabaseRestClient.MapDatabaseError(HttpStatusCode.GatewayTimeout, "timeout"));
+
+    [Theory]
+    [InlineData(null, "")]
+    [InlineData("/", "")]
+    [InlineData("/admin?section=products", "admin?section=products")]
+    [InlineData("scan", "scan")]
+    [InlineData("//attacker.example", "")]
+    [InlineData("https://attacker.example", "")]
+    [InlineData("\\attacker.example", "")]
+    public void ReturnUrl_IsSafeAndRelativeToApplicationBase(string? value, string expected) =>
+        Assert.Equal(expected, BasePathNavigation.SafeRelativeReturnUrl(value));
+
+    [Fact]
+    public void CurrentRoute_RemovesGitHubPagesRepositoryBase()
+    {
+        var navigation = new TestNavigationManager(
+            "https://icepeak12.github.io/PantryTracker/",
+            "https://icepeak12.github.io/PantryTracker/admin?section=products");
+
+        Assert.Equal("admin?section=products", BasePathNavigation.CurrentRelativeRoute(navigation));
+    }
+}
+
+internal sealed class TestNavigationManager : NavigationManager
+{
+    public TestNavigationManager(string baseUri, string uri) => Initialize(baseUri, uri);
+    protected override void NavigateToCore(string uri, NavigationOptions options) => throw new NotSupportedException();
 }
 
 internal sealed class FakeAuthenticationService : IAuthenticationService, IDisposable

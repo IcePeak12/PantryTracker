@@ -7,7 +7,7 @@
 <PageTitle>Potvrzení účtu – PantryTracker</PageTitle>
 <section class="card"><div class="card-body text-center">
     @if (working) { <div class="spinner-border text-primary" role="status"><span class="visually-hidden">Ověřuji…</span></div><h1 class="h2 mt-3">Ověřuji odkaz</h1> }
-    else if (error is not null) { <h1 class="h2">Odkaz nelze ověřit</h1><div class="alert alert-danger" role="alert">@error</div><a class="btn btn-primary" href="/login">Zpět na přihlášení</a> }
+    else if (error is not null) { <h1 class="h2">Odkaz nelze ověřit</h1><div class="alert alert-danger" role="alert">@error</div><a class="btn btn-primary" href="login">Zpět na přihlášení</a> }
 </div></section>
 
 @code {
@@ -24,7 +24,7 @@
         }
         var result = await Authentication.CompleteCallbackAsync(accessToken, refreshToken);
         working = false;
-        if (result.Succeeded) Navigation.NavigateTo("/", replace: true);
+        if (result.Succeeded) Navigation.NavigateTo(string.Empty, replace: true);
         else error = result.Error;
     }
 }

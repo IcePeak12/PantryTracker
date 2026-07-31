@@ -8,7 +8,7 @@
 else if (detail is null) { <div class="alert alert-warning" role="alert"><h1 class="h3">Produkt nenalezen</h1><p>Produkt neexistuje nebo k němu v této domácnosti nemáte přístup.</p></div> }
 else
 {
-    <header class="mb-3"><a href="/" class="btn btn-ghost-secondary mb-2">← Zpět</a><h1>@detail.Product.Name</h1><p class="text-secondary">@(detail.Product.Category ?? "Bez kategorie")</p></header>
+    <header class="mb-3"><a href="" class="btn btn-ghost-secondary mb-2">← Zpět</a><h1>@detail.Product.Name</h1><p class="text-secondary">@(detail.Product.Category ?? "Bez kategorie")</p></header>
     <div class="row g-3">
         <div class="col-12 col-lg-5"><div class="card"><div class="card-body"><div class="display-6">@detail.Product.TotalQuantity.ToString("0.###") @InventoryRules.FormatUnit(detail.Product.Unit)</div><p>Minimum: @detail.Product.MinimumQuantity.ToString("0.###") @InventoryRules.FormatUnit(detail.Product.Unit)</p>
             <div class="list-group list-group-flush">@foreach (var location in detail.Product.Locations) { <div class="list-group-item d-flex justify-content-between"><span>@location.LocationName</span><strong>@location.Quantity.ToString("0.###") @InventoryRules.FormatUnit(detail.Product.Unit)</strong></div> }</div>

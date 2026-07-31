@@ -28,7 +28,7 @@
             await Bootstrapper.LoadAsync();
             if (!State.IsLoading && State.Error is null && State.Memberships.Count == 0)
             {
-                Navigation.NavigateTo("/onboarding");
+                Navigation.NavigateTo("onboarding");
             }
         }
     }
